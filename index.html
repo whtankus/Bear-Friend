@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#b8d9b4" />
+    <title>Bearfriend World — First Meadow</title>
+  </head>
+  <body>
+    <div id="game-root">
+      <div class="brand"><span class="brand-mark">✿</span><div><strong>BEARFRIEND WORLD</strong><small>FIRST MEADOW · PROTOTYPE</small></div></div>
+      <div class="hud"><span class="status-dot"></span><span id="status">Preparing the meadow…</span></div>
+      <div class="help"><b>WASD</b> move <i>·</i> <b>SPACE</b> jump <i>·</i> <b>SHIFT</b> run <i>·</i> <b>MOUSE</b> look</div>
+      <div class="mobile-help">Touch and drag to look · Use the on-screen controls to move</div>
+      <div class="touch-controls" aria-label="Touch controls">
+        <div class="move-pad">
+          <button data-move="forward" aria-label="Move forward">▲</button>
+          <div><button data-move="left" aria-label="Move left">◀</button><button data-move="back" aria-label="Move backward">▼</button><button data-move="right" aria-label="Move right">▶</button></div>
+        </div>
+        <div class="action-pad"><button id="jump" aria-label="Jump">JUMP</button><button id="run" aria-label="Run">RUN</button></div>
+      </div>
+      <div id="error" role="alert"></div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

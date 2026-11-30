@@ -1,0 +1,32 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap');
+
+:root { font-family: 'DM Sans', sans-serif; color: #fff; background: #b9d9df; font-synthesis: none; }
+* { box-sizing: border-box; }
+html, body, #game-root { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+#game-root { position: relative; isolation: isolate; }
+.game-canvas { display: block; width: 100%; height: 100%; outline: none; }
+.brand { position: absolute; z-index: 2; top: 24px; left: 28px; display: flex; align-items: center; gap: 11px; color: #fff; text-shadow: 0 2px 12px #395b5277; pointer-events: none; }
+.brand-mark { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid #ffffff8a; border-radius: 15px; background: #ffffff28; font-size: 26px; }
+.brand strong { display: block; font: 800 13px Manrope, sans-serif; letter-spacing: .14em; }
+.brand small { display: block; margin-top: 3px; font-size: 9px; letter-spacing: .2em; opacity: .85; }
+.hud { position: absolute; top: 28px; right: 28px; display: flex; align-items: center; gap: 8px; padding: 9px 13px; border: 1px solid #ffffff5c; border-radius: 99px; background: #254a3e35; color: white; font-size: 12px; backdrop-filter: blur(12px); }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: #c9f3a2; box-shadow: 0 0 10px #c9f3a2; }
+.help { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 11px 17px; border: 1px solid #ffffff55; border-radius: 99px; background: #254a3e45; color: #fff; font-size: 11px; white-space: nowrap; backdrop-filter: blur(12px); }
+.help b { font-size: 10px; letter-spacing: .06em; }
+.help i { margin: 0 8px; opacity: .6; font-style: normal; }
+.mobile-help, .touch-controls { display: none; }
+#error { display: none; position: absolute; left: 20px; right: 20px; bottom: 80px; padding: 14px; border-radius: 12px; background: #5b2020e8; color: white; font-size: 13px; }
+#error.visible { display: block; }
+@media (max-width: 700px), (pointer: coarse) {
+  .brand { top: 15px; left: 15px; transform: scale(.86); transform-origin: top left; }
+  .hud { top: 16px; right: 14px; font-size: 10px; }
+  .help { display: none; }
+  .mobile-help { display: block; position: absolute; top: 72px; left: 0; right: 0; text-align: center; color: white; font-size: 11px; text-shadow: 0 1px 5px #234; pointer-events: none; }
+  .touch-controls { display: flex; position: absolute; left: 16px; right: 16px; bottom: 22px; align-items: end; justify-content: space-between; pointer-events: none; }
+  .touch-controls button { pointer-events: auto; width: 45px; height: 45px; border: 1px solid #ffffff80; border-radius: 16px; background: #ffffff38; color: white; font-weight: 800; backdrop-filter: blur(10px); touch-action: none; }
+  .move-pad > button { display: block; margin: 0 auto 4px; }
+  .move-pad div { display: flex; gap: 4px; }
+  .action-pad { display: flex; align-items: end; gap: 9px; }
+  .action-pad button { width: 58px; height: 58px; border-radius: 50%; font-size: 10px; }
+  .action-pad #jump { background: #e99fc0a8; }
+}
