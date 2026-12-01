@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { BearFactory, applyBearColor } from '../src/characters/Bear.js';
 import { poseBear } from '../src/characters/CharacterAnimation.js';
 import { GLBCharacterLoader } from '../src/characters/GLBCharacter.js';
+import { MeadowDetails } from '../src/world/MeadowDetails.js';
 
 const scene = new THREE.Scene();
 const shared = {
@@ -80,4 +81,40 @@ assert.equal(instanceA.root.parent, null, 'disposing character detaches its clon
 assert.equal(instanceA.play('idle'), false, 'disposed character cannot start animations');
 instanceB.dispose();
 
-console.log('Visual foundation tests passed:', meshCount, 'bear meshes; six animation states; GLB adapter');
+// The meadow detail system is tested with a lightweight canvas surface and a
+// real Three.js scene; its dedicated RNG and terrain sampling are independent
+// of the game's main seeded RNG.
+const previousDocument = globalThis.document;
+const context2d = {
+  fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+  set fillStyle(value) {}, set strokeStyle(value) {}, set lineWidth(value) {},
+};
+globalThis.document = {
+  createElement(tag) {
+    assert.equal(tag, 'canvas');
+    return { width: 0, height: 0, getContext: () => context2d };
+  },
+};
+try {
+  const meadowScene = new THREE.Scene();
+  const terrain = {
+    height: (x, z) => Math.sin(x * .03) * .2 + Math.cos(z * .04) * .15,
+    mesh: new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshStandardMaterial({ color: 0x8eaa6d })),
+  };
+  meadowScene.add(terrain.mesh);
+  const meadow = new MeadowDetails(meadowScene, terrain);
+  assert.equal(terrain.mesh.material.map, meadow.groundTexture, 'meadow surface texture is assigned to terrain');
+  assert.ok(meadow.path.geometry.attributes.position.count > 100, 'terrain-following path has a populated mesh');
+  assert.equal(meadow.rocks.count, 112, 'rocks use one instanced mesh');
+  assert.equal(meadow.flowerPetals.count, 840, 'flower petals use instancing');
+  assert.equal(meadow.flowerCenters.count, 168, 'flower centers match the flower count');
+  assert.equal(meadow.lilyPads.count, 11, 'pond lilies are instanced');
+  assert.equal(meadow.butterflies.length, 9, 'meadow wildlife groups are created');
+  meadow.update(1 / 60, 4.5);
+  assert.ok(meadow.ripples.every((ring) => Number.isFinite(ring.scale.x)), 'water ripples animate with finite transforms');
+} finally {
+  if (previousDocument === undefined) delete globalThis.document;
+  else globalThis.document = previousDocument;
+}
+
+console.log('Visual foundation tests passed:', meshCount, 'bear meshes; six animation states; GLB adapter; meadow details');
