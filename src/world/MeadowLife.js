@@ -1,16 +1,17 @@
 import * as THREE from 'three';
+import { MEADOW_RIVER_ANCHORS } from './MeadowLayout.js';
 
 // Ambient meadow life: a winding river, timber bridge, woodland animals and insects.
 export class MeadowLife {
   constructor(scene, terrain) {
-    this.scene = scene; this.terrain = terrain; this.objects = [];
+    this.scene = scene; this.terrain = terrain; this.objects = []; this.platforms = [];
     this.animals = []; this.insects = []; this.seed = 0x1a2b3c4d; this.callSignal = null;
     this._river(); this._animals(); this._insects();
   }
   random() { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0; return this.seed / 4294967296; }
   add(object) { this.scene.add(object); this.objects.push(object); return object; }
   _river() {
-    const anchors = [[-88,-35],[-64,-27],[-42,-31],[-19,-21],[4,-24],[27,-14],[51,-18],[76,-7],[96,1]];
+    const anchors = MEADOW_RIVER_ANCHORS;
     const catmull = (p0,p1,p2,p3,t) => .5 * (2*p1 + (-p0+p2)*t + (2*p0-5*p1+4*p2-p3)*t*t + (-p0+3*p1-3*p2+p3)*t*t*t);
     const path = [];
     for (let i=0;i<anchors.length-1;i++) {
@@ -108,6 +109,19 @@ export class MeadowLife {
     }
     bridge.traverse((part) => { if (part.isMesh) part.receiveShadow = true; });
     this.add(bridge);
+    const cos = Math.cos(bridge.rotation.y), sin = Math.sin(bridge.rotation.y);
+    const bridgeX = bridge.position.x, bridgeZ = bridge.position.z, deckBaseY = bridge.position.y;
+    this.platforms.push({
+      contains: (x, z) => {
+        const localX = cos * (x - bridgeX) - sin * (z - bridgeZ);
+        const localZ = sin * (x - bridgeX) + cos * (z - bridgeZ);
+        return Math.abs(localX) <= 4.78 && Math.abs(localZ) <= 2.25;
+      },
+      heightAt: (x, z) => {
+        const localX = cos * (x - bridgeX) - sin * (z - bridgeZ);
+        return deckBaseY + .22 + .28 * (1 - Math.pow(localX / 4.8, 2));
+      },
+    });
   }
   // Wildlife hears the player's musical call and briefly turns toward its source.
   call(x, z) {

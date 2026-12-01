@@ -8,6 +8,7 @@ import { WeatherSystem } from '../src/world/WeatherSystem.js';
 import { Terrain } from '../src/world/Terrain.js';
 import { Environment } from '../src/world/Environment.js';
 import { LivingRoom } from '../src/world/LivingRoom.js';
+import { PlayerPhysics } from '../src/player/PlayerPhysics.js';
 
 const previousDocument = globalThis.document;
 const context2d = {
@@ -108,16 +109,30 @@ try {
   const meadow = new MeadowDetails(meadowScene, terrain);
   assert.equal(terrain.mesh.material.map, meadow.groundTexture, 'meadow surface texture is assigned to terrain');
   assert.ok(meadow.path.geometry.attributes.position.count > 100, 'terrain-following path has a populated mesh');
-  assert.equal(meadow.rocks.count, 112, 'rocks use one instanced mesh');
+  assert.equal(meadow.rocks.count, 72, 'a reduced rock count keeps the meadow open');
   assert.equal(meadow.flowerPetals.count, 840, 'flower petals use instancing');
   assert.equal(meadow.flowerCenters.count, 168, 'flower centers match the flower count');
   assert.equal(meadow.lilyPads.count, 11, 'pond lilies are instanced');
-  assert.ok(meadow.platforms.length >= 12, 'bridge, stepping stones and wooden blocks expose walkable surfaces');
+  assert.ok(meadow.platforms.length >= 4, 'the house porch, pond bridge and scalable natural rocks expose raised walkable surfaces');
   assert.equal(meadow.bridge.name, 'walkable-pond-bridge', 'pond bridge is built as a solid structure');
   assert.equal(meadow.stream.name, 'meadow-pond-outlet-stream', 'pond outlet stream is part of the forest water system');
   assert.ok(meadow.objects.some((object) => object.name === 'streak-garden-bed-1'), 'four flower beds are built beside the house');
+  assert.equal(meadow.objects.filter((object) => object.name.startsWith('streak-garden-bed-')).length, 4, 'garden beds use four distinct flower colors');
+  assert.deepEqual(meadow.objects.filter((object) => object.name.startsWith('streak-garden-bed-')).map((object) => object.userData.flowerStyle), ['streak-rose','streak-lavender','streak-sunflower','streak-sky'], 'four flower silhouettes are grouped into separate garden beds');
+  assert.equal(meadow.objects.find((object) => object.name === 'forest-house-four-style-flower-petals').count, 234, 'garden batches four distinct petal profiles efficiently');
+  assert.equal(meadow.objects.some((object) => object.name === 'jumpable-stepping-stone' || object.name === 'jumpable-wooden-block'), false, 'straight-line garden obstacles are removed');
+  assert.ok(meadow.objects.some((object) => object.name === 'forest-house-four-style-flower-petals'), 'house garden flowers are rendered with instancing');
   assert.equal(meadow.cabin.position.x, -22, 'forest house is placed beside the playable starting area');
   assert.ok(meadow.cabin.getObjectByName('forest-house-back-window'), 'exterior house window matches the interior picture window');
+  assert.deepEqual(meadow.pathAnchors[0], [-22, 15], 'the main dirt path begins at the house garden entrance');
+  const housePhysics = new PlayerPhysics({ mode: 'garden', height: terrain.height, boundX: 100, boundZ: 100 });
+  housePhysics.resetTo(-22, 15);
+  for (let i = 0; i < 90; i++) housePhysics.step(1 / 60, { mx: 0, mz: -1, run: false }, 0, meadow.colliders, meadow.platforms);
+  assert.ok(housePhysics.z < 10.2, 'the centered house entrance stays accessible from the garden');
+  const sideWallPhysics = new PlayerPhysics({ mode: 'garden', height: terrain.height, boundX: 100, boundZ: 100 });
+  sideWallPhysics.resetTo(-37, 0);
+  for (let i = 0; i < 60; i++) sideWallPhysics.step(1 / 60, { mx: 1, mz: 0, run: false }, 0, meadow.colliders, meadow.platforms);
+  assert.ok(sideWallPhysics.x < -36.4, 'the cabin side wall blocks normal movement');
   assert.equal(meadow.butterflies.length, 9, 'meadow wildlife groups are created');
   meadow.update(1 / 60, 4.5);
   assert.ok(meadow.ripples.every((ring) => Number.isFinite(ring.scale.x)), 'water ripples animate with finite transforms');
@@ -141,12 +156,15 @@ try {
   // the new rounded canopy/branch layers.
   const integratedScene = new THREE.Scene();
   const integratedTerrain = new Terrain(integratedScene);
+  assert.ok(integratedTerrain.height(4, -24) < integratedTerrain.height(4, -19), 'the river follows a shallow natural valley');
+  assert.ok(integratedTerrain.height(11, -18.7) < integratedTerrain.height(11, -14), 'the pond outlet sits below its surrounding meadow');
   let randomState = 7;
   const worldRng = () => {
     randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0;
     return randomState / 4294967296;
   };
   const environment = new Environment(integratedScene, worldRng, integratedTerrain);
+  assert.ok(environment.water.geometry.attributes.position.count > 70, 'pond uses a shared irregular water contour');
   assert.equal(environment.treeData.length, 90, 'original tree count stays stable');
   assert.equal(environment.branches.count, 360, 'four branch slots are reserved per existing tree for varied branch layouts');
   assert.equal(environment.leaf3.count, 360, 'additional foliage cluster slots are instanced for varied tree canopies');

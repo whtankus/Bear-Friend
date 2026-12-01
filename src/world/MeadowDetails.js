@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { createOrganicShoreGeometry } from './WaterGeometry.js';
+import { distanceToPolyline, MEADOW_OUTLET_ANCHORS, MEADOW_PATH_ANCHORS, MEADOW_RIVER_ANCHORS } from './MeadowLayout.js';
 
 // Additional meadow dressing is deliberately isolated from the game's seeded
 // world RNG. New visual detail therefore cannot reshuffle existing trees,
@@ -69,20 +71,38 @@ export class MeadowDetails {
   }
 
   _pathDistance(x, z) {
-    const anchors = this.pathAnchors;
-    let best = Infinity;
-    for (let i = 0; i < anchors.length - 1; i++) {
-      const a = anchors[i], b = anchors[i + 1];
-      const dx = b[0] - a[0], dz = b[1] - a[1];
-      const length2 = dx * dx + dz * dz || 1;
-      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / length2));
-      best = Math.min(best, Math.hypot(x - (a[0] + dx * t), z - (a[1] + dz * t)));
+    return distanceToPolyline(x, z, this.pathAnchors);
+  }
+
+  _riverDistance(x, z) {
+    return distanceToPolyline(x, z, MEADOW_RIVER_ANCHORS);
+  }
+
+  _clearForestPosition(x, z, margin = 4) {
+    return !(
+      Math.hypot(x, z) < 13 ||
+      (Math.abs(x + 22) < 19 && z > -14 && z < 25) ||
+      Math.hypot(x - 24, z + 18) < 14 ||
+      Math.hypot(x + 39, z - 12) < 9 ||
+      Math.hypot(x - 57, z - 39) < 7 ||
+      this._pathDistance(x, z) < margin ||
+      this._riverDistance(x, z) < 4.5 ||
+      (Math.abs(x - 2) < 7 && Math.abs(z + 22) < 7)
+    );
+  }
+
+  _randomForestPosition(extent = 145, margin = 4) {
+    let x = 0, z = 0;
+    for (let tries = 0; tries < 40; tries++) {
+      x = (this.random() - .5) * extent;
+      z = (this.random() - .5) * extent;
+      if (this._clearForestPosition(x, z, margin)) return [x, z];
     }
-    return best;
+    return [x, z];
   }
 
   _buildPath() {
-    this.pathAnchors = [[-10, 22], [-5, 15], [-1, 8], [2, 1], [7, -5], [14, -11], [19, -14]];
+    this.pathAnchors = MEADOW_PATH_ANCHORS;
     const centers = [];
     const catmull = (p0, p1, p2, p3, t) => .5 * (
       2 * p1 + (-p0 + p2) * t +
@@ -153,7 +173,7 @@ export class MeadowDetails {
   }
 
   _buildRocks() {
-    const count = 112;
+    const count = 72;
     const geometry = new THREE.IcosahedronGeometry(1, 1);
     const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .96, flatShading: true });
     this.rocks = new THREE.InstancedMesh(geometry, material, count);
@@ -169,13 +189,7 @@ export class MeadowDetails {
         x = (this.random() - .5) * 176;
         z = (this.random() - .5) * 176;
         tries++;
-      } while (tries < 40 && (
-        Math.hypot(x, z) < 13 ||
-        Math.hypot(x - 24, z + 18) < 13 ||
-        (Math.abs(x + 22) < 18 && Math.abs(z) < 15) ||
-        (Math.abs(x - 24) < 13 && Math.abs(z + 18) < 4) ||
-        this._pathDistance(x, z) < 4.1
-      ));
+      } while (tries < 40 && !this._clearForestPosition(x, z, 4.1));
       const scale = .38 + this.random() * .9;
       dummy.position.set(x, this.terrain.height(x, z) + scale * .27, z);
       dummy.rotation.set(this.random() * .4, this.random() * Math.PI * 2, this.random() * .4);
@@ -231,8 +245,9 @@ export class MeadowDetails {
         Math.hypot(x, z) < 10 ||
         Math.hypot(x - 24, z + 18) < 12 ||
         (Math.abs(x + 22) < 17 && Math.abs(z) < 14) ||
+        (Math.abs(x + 22) < 19 && z > 9 && z < 25) ||
         (Math.abs(x - 24) < 12 && Math.abs(z + 18) < 3.5) ||
-        this._pathDistance(x, z) < 3.2
+        !this._clearForestPosition(x, z, 3.2)
       ));
 
       const ground = this.terrain.height(x, z);
@@ -280,13 +295,12 @@ export class MeadowDetails {
   _buildPondDetails() {
     const pondX = 24, pondZ = -18;
     const waterY = this.terrain.height(pondX, pondZ) + 1.43;
-    const shore = new THREE.Mesh(new THREE.RingGeometry(.91,1.08,72),
+    const shore = new THREE.Mesh(createOrganicShoreGeometry(10.64,7.79),
       new THREE.MeshStandardMaterial({color:0x9a9279,roughness:.98,side:THREE.DoubleSide}));
-    shore.rotation.x=-Math.PI/2;shore.scale.set(10.55,7.85,1);
     shore.position.set(pondX,waterY-.12,pondZ);
     shore.name='pond-natural-stone-shore';this._add(shore);
-    for(let i=0;i<30;i++){
-      const a=i*Math.PI*2/30,rx=10.1+(i%3)*.25,rz=7.35+(i%4)*.18;
+    for(let i=0;i<20;i++){
+      const a=(i/20+(this.random()-.5)*.32)*Math.PI*2,rx=10.5+this.random()*1.25,rz=7.75+this.random()*1.1;
       const x=pondX+Math.cos(a)*rx,z=pondZ+Math.sin(a)*rz,size=.35+(i%4)*.12;
       const rock=new THREE.Mesh(new THREE.IcosahedronGeometry(size,1),
         new THREE.MeshStandardMaterial({color:i%2?0x9b9a8a:0xb1a58e,roughness:.98,flatShading:true}));
@@ -346,7 +360,7 @@ export class MeadowDetails {
 
   _buildPondStream() {
     // A narrow clear-water outlet leaves the pond and winds west through the meadow.
-    const centers=[[14,-18],[11,-17.7],[8,-17],[5,-16.2],[2,-15.6],[-2,-15.2]];
+    const centers=MEADOW_OUTLET_ANCHORS;
     const positions=[],indices=[];
     for(let i=0;i<centers.length;i++){
       const prev=centers[Math.max(0,i-1)],next=centers[Math.min(centers.length-1,i+1)];
@@ -370,8 +384,8 @@ export class MeadowDetails {
     fall.rotation.y=Math.PI/2;
     fall.position.set(14.1,this.terrain.height(24,-18)+1.29,-18);
     fall.name='pond-outlet-waterfall';this._add(fall);
-    for(let i=0;i<10;i++){
-      const [x,z]=centers[Math.min(centers.length-1,1+Math.floor(i*.48))];
+    for(let i=0;i<8;i++){
+      const [x,z]=centers[Math.min(centers.length-1,1+Math.floor(i*.42))];
       const side=i%2?1:-1,rock=new THREE.Mesh(new THREE.IcosahedronGeometry(.28+(i%3)*.1,1),
         new THREE.MeshStandardMaterial({color:i%2?0x999785:0xb4a991,roughness:.98,flatShading:true}));
       rock.position.set(x+side*1.28,this.terrain.height(x,z)+.2,z);rock.scale.y=.6;rock.castShadow=true;
@@ -424,7 +438,7 @@ export class MeadowDetails {
     const dummy = new THREE.Object3D(), color = new THREE.Color();
     const palette = [0x8c9b54, 0xb1a46a, 0x6d8c54, 0xc28c68, 0x8b775d];
     for (let i = 0; i < 180; i++) {
-      const x = (this.random() - .5) * 145, z = (this.random() - .5) * 145;
+      const [x,z] = this._randomForestPosition();
       dummy.position.set(x, this.terrain.height(x, z) + .025, z); dummy.rotation.y = this.random() * Math.PI * 2;
       const s = .12 + this.random() * .22; dummy.scale.set(s * 1.8, .025, s); dummy.updateMatrix();
       leaves.setMatrixAt(i, dummy.matrix); leaves.setColorAt(i, color.setHex(palette[i % palette.length]));
@@ -438,7 +452,7 @@ export class MeadowDetails {
       new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9 }), 42);
     const capColors = [0xc96e65, 0xd8a75f, 0xb7a1d8];
     for (let i = 0; i < 42; i++) {
-      const x = (this.random() - .5) * 140, z = (this.random() - .5) * 140, y = this.terrain.height(x, z);
+      const [x,z] = this._randomForestPosition(140, 3.4), y = this.terrain.height(x, z);
       dummy.position.set(x, y + .12, z); dummy.scale.setScalar(.65 + this.random() * .8); dummy.updateMatrix(); stems.setMatrixAt(i, dummy.matrix);
       dummy.position.set(x, y + .3, z); dummy.scale.set(.8 + this.random() * .6, .55, .8 + this.random() * .6); dummy.updateMatrix(); caps.setMatrixAt(i, dummy.matrix);
       caps.setColorAt(i, color.setHex(capColors[i % capColors.length]));
@@ -448,14 +462,14 @@ export class MeadowDetails {
     if (caps.instanceColor) caps.instanceColor.needsUpdate = true; this._add(stems); this._add(caps);
 
     for (let i = 0; i < 16; i++) {
-      const x = (this.random() - .5) * 145, z = (this.random() - .5) * 145;
+      const [x,z] = this._randomForestPosition(145, 5.2);
       const log = new THREE.Mesh(new THREE.CylinderGeometry(.22 + this.random() * .16, .28, 1.8 + this.random() * 1.8, 8),
         new THREE.MeshStandardMaterial({ color: i % 3 ? 0x76543b : 0x8d6848, roughness: 1 }));
       log.position.set(x, this.terrain.height(x, z) + .28, z); log.rotation.z = Math.PI / 2 + (this.random() - .5) * .2;
       log.rotation.y = this.random() * Math.PI; log.castShadow = true; this._add(log);
     }
     for (let i = 0; i < 22; i++) {
-      const x = (this.random() - .5) * 145, z = (this.random() - .5) * 145, fern = new THREE.Group();
+      const [x,z] = this._randomForestPosition(145, 4.2), fern = new THREE.Group();
       fern.name = 'woodland-fern';
       for (let j = 0; j < 7; j++) {
         const frond = new THREE.Mesh(new THREE.ConeGeometry(.12, .95 + this.random() * .45, 5),
@@ -473,7 +487,7 @@ export class MeadowDetails {
     const log = new THREE.MeshStandardMaterial({color:0x80543e,roughness:.98});
     const trim = new THREE.MeshStandardMaterial({color:0xe8c99f,roughness:.88});
     const roofMat = new THREE.MeshStandardMaterial({color:0x795563,roughness:.96,side:THREE.DoubleSide});
-    const glass = new THREE.MeshStandardMaterial({color:0x9ed8e5,roughness:.22,metalness:.08,transparent:true,opacity:.72});
+    const glass = new THREE.MeshStandardMaterial({color:0xb7e5ec,roughness:.18,metalness:.04,transparent:true,opacity:.28,depthWrite:false});
     const dark = new THREE.MeshStandardMaterial({color:0x49352f,roughness:.9});
     const bx=-22,bz=0,ground=this.terrain.height(bx,bz);
     const box=(w,h,d,material,x,y,z,rx=0,ry=0,rz=0)=>{
@@ -507,11 +521,23 @@ export class MeadowDetails {
     roof(true);roof(false);box(29.8,.58,.78,log,0,12.12,0);
     box(29.8,.28,.3,trim,0,7.7,-12.05);box(29.8,.28,.3,trim,0,7.7,12.05);
     // Front entrance, porch and matching glazed windows.
-    box(3.25,5.2,.24,dark,0,2.65,11.16);
     box(.2,5.5,.28,trim,-1.72,2.75,11.12);box(.2,5.5,.28,trim,1.72,2.75,11.12);
     box(3.6,.2,.3,trim,0,5.42,11.12);box(5.4,.32,3.1,roofMat,0,6.1,12.15);
     box(5.8,.35,3.4,log,0,.22,13.1);
     for(const x of [-2.45,2.45])box(.28,5.7,.28,trim,x,2.9,13.35);
+    const door=new THREE.Group();door.position.set(-1.42,.12,11.08);door.rotation.y=-1.25;cabin.add(door);
+    const doorLeaf=new THREE.Mesh(new THREE.BoxGeometry(2.82,4.9,.18),log);
+    doorLeaf.position.set(1.41,2.45,0);doorLeaf.castShadow=doorLeaf.receiveShadow=true;door.add(doorLeaf);
+    for(let i=0;i<4;i++){
+      const plank=new THREE.Mesh(new THREE.BoxGeometry(.055,4.55,.035),wood);
+      plank.position.set(.38+i*.68,2.45,.11);door.add(plank);
+    }
+    for(const y of [.72,3.65]){
+      const panel=new THREE.Mesh(new THREE.BoxGeometry(1.9,1.05,.045),dark);
+      panel.position.set(1.41,y,.12);door.add(panel);
+    }
+    const knob=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),new THREE.MeshStandardMaterial({color:0xe5c477,metalness:.45,roughness:.36}));
+    knob.position.set(2.48,2.35,.15);door.add(knob);
     for(const x of [-8.4,8.4]){
       box(4.2,3.1,.24,trim,x,4.35,11.12);box(3.75,2.65,.1,glass,x,4.35,11.27);
       box(.12,2.65,.12,trim,x,4.35,11.34);box(3.75,.12,.12,trim,x,4.35,11.34);
@@ -521,35 +547,64 @@ export class MeadowDetails {
     const glow=new THREE.Mesh(new THREE.SphereGeometry(.18,12,8),new THREE.MeshBasicMaterial({color:0xffd68a}));
     glow.position.set(0,4.4,11.92);cabin.add(glow);
     cabin.position.set(bx,ground,bz);this._add(cabin);this.cabin=cabin;
-    this.colliders.push({x:bx-14.4,z:bz,r:1.05},{x:bx+14.4,z:bz,r:1.05},{x:bx,z:bz-11.4,r:1.05},
-      {x:bx-8,z:bz+11.4,r:1.05},{x:bx+8,z:bz+11.4,r:1.05});
+    // Match the visible shell with solid wall segments while preserving the
+    // centered entrance and its walkable porch.
+    this.colliders.push(
+      {minX:bx-13.8,maxX:bx+13.8,minZ:bz-11.05,maxZ:bz-10.55},
+      {minX:bx-14.05,maxX:bx-13.55,minZ:bz-10.8,maxZ:bz+10.8},
+      {minX:bx+13.55,maxX:bx+14.05,minZ:bz-10.8,maxZ:bz+10.8},
+      {minX:bx-13.8,maxX:bx-1.65,minZ:bz+10.55,maxZ:bz+11.1},
+      {minX:bx+1.65,maxX:bx+13.8,minZ:bz+10.55,maxZ:bz+11.1}
+    );
     this.platforms.push({minX:bx-2.9,maxX:bx+2.9,minZ:bz+11.65,maxZ:bz+14.8,topY:ground+.42});
   }
 
   _buildHouseGarden() {
     const colors=[0xff9fc2,0xd8c5f5,0xffdf83,0xb8e5ef];
-    const names=['streak-rose','streak-lavender','streak-sunflower','streak-sky'];
+    const flowerStyles=['streak-rose','streak-lavender','streak-sunflower','streak-sky'];
+    const petalCounts=[7,5,10,4];
+    const beds=[[-29,16.4],[-26.8,21],[-17,21],[-14.8,16.2]];
     const bedMat=new THREE.MeshStandardMaterial({color:0x76553f,roughness:1});
-    const rimMat=new THREE.MeshStandardMaterial({color:0xd6b58d,roughness:1});
-    const stemMat=new THREE.MeshStandardMaterial({color:0x668f55,roughness:1});
-    const leafMat=new THREE.MeshStandardMaterial({color:0x83ad6b,roughness:1});
-    [-32,-27,-17,-12].forEach((cx,type)=>{
-      const bed=new THREE.Mesh(new THREE.CylinderGeometry(1.85,1.95,.16,32),bedMat);
-      bed.scale.z=.72;bed.position.set(cx,this.terrain.height(cx,15.8)+.08,15.8);bed.receiveShadow=true;bed.name='streak-garden-bed-'+(type+1);this._add(bed);
-      const rim=new THREE.Mesh(new THREE.TorusGeometry(1.82,.09,6,36),rimMat);
-      rim.rotation.x=Math.PI/2;rim.scale.set(1,.72,1);rim.position.set(cx,this.terrain.height(cx,15.8)+.17,15.8);this._add(rim);
-      const petalMat=new THREE.MeshStandardMaterial({color:colors[type],roughness:.72});
-      const centerMat=new THREE.MeshStandardMaterial({color:type===2?0x9a6a3b:0xffe7a2,roughness:.8});
+    const rimMat=new THREE.MeshStandardMaterial({color:0xd6b58d,roughness:.96});
+    const petals=new THREE.InstancedMesh(new THREE.SphereGeometry(.13,8,6),
+      new THREE.MeshStandardMaterial({color:0xffffff,roughness:.76}),beds.reduce((sum,_,type)=>sum+9*petalCounts[type],0));
+    const centers=new THREE.InstancedMesh(new THREE.SphereGeometry(.07,8,6),
+      new THREE.MeshStandardMaterial({color:0xffe7a2,roughness:.8}),beds.length*9);
+    const stems=new THREE.InstancedMesh(new THREE.CylinderGeometry(.018,.026,.38,5),
+      new THREE.MeshStandardMaterial({color:0x668f55,roughness:1}),beds.length*9);
+    const leaves=new THREE.InstancedMesh(new THREE.SphereGeometry(.09,7,5),
+      new THREE.MeshStandardMaterial({color:0x83ad6b,roughness:1}),beds.length*9);
+    petals.name='forest-house-four-style-flower-petals';
+    centers.name='forest-house-flower-centers';stems.name='forest-house-flower-stems';leaves.name='forest-house-flower-leaves';
+    const dummy=new THREE.Object3D(), color=new THREE.Color();
+    let flowerIndex=0,petalIndex=0;
+    beds.forEach(([cx,cz],type)=>{
+      const radius=type%2?1.55:1.8;
+      const bed=new THREE.Mesh(new THREE.CylinderGeometry(radius*.92,radius,.15,28),bedMat);
+      bed.scale.z=.78;bed.position.set(cx,this.terrain.height(cx,cz)+.075,cz);bed.receiveShadow=true;
+      bed.name='streak-garden-bed-'+(type+1);bed.userData.flowerStyle=flowerStyles[type];this._add(bed);
+      const rim=new THREE.Mesh(new THREE.TorusGeometry(radius*.91,.075,6,32),rimMat);
+      rim.rotation.x=Math.PI/2;rim.scale.set(1,.78,1);rim.position.set(cx,this.terrain.height(cx,cz)+.15,cz);this._add(rim);
       for(let i=0;i<9;i++){
-        const a=i*2.399,r=.35+(i%3)*.42,x=cx+Math.cos(a)*r,z=15.8+Math.sin(a)*r*.62,y=this.terrain.height(x,z)+.2;
-        const stem=new THREE.Mesh(new THREE.CylinderGeometry(.025,.04,.42,6),stemMat);stem.position.set(x,y-.02,z);stem.castShadow=true;this._add(stem);
-        const leaf=new THREE.Mesh(new THREE.SphereGeometry(.12,8,6),leafMat);leaf.scale.set(1,.22,.55);leaf.position.set(x+.12,y-.12,z+.04);leaf.rotation.z=.35;this._add(leaf);
-        const petals=new THREE.Group();petals.name=names[type];
-        for(let p=0;p<5;p++){const a2=p*Math.PI*2/5,petal=new THREE.Mesh(new THREE.SphereGeometry(.14,9,7),petalMat);petal.scale.set(.72,.25,1);petal.position.set(Math.cos(a2)*.14,.02,Math.sin(a2)*.14);petals.add(petal);}
-        const center=new THREE.Mesh(new THREE.SphereGeometry(.085,10,8),centerMat);center.position.y=.055;petals.add(center);
-        petals.position.set(x,y+.22,z);petals.castShadow=true;this._add(petals);
+        const a=i*2.399+type*.38,r=.25+(i%3)*.34,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r*.62;
+        const ground=this.terrain.height(x,z),flowerY=ground+.34;
+        dummy.position.set(x,ground+.18,z);dummy.scale.set(1,1,1);dummy.rotation.set(0,0,0);dummy.updateMatrix();stems.setMatrixAt(flowerIndex,dummy.matrix);
+        dummy.position.set(x+.09,ground+.17,z+.03);dummy.rotation.set(0,-a,.3);dummy.scale.set(1,.24,.62);dummy.updateMatrix();leaves.setMatrixAt(flowerIndex,dummy.matrix);
+        dummy.position.set(x,flowerY,z);dummy.scale.set(1,1,1);dummy.rotation.set(0,0,0);dummy.updateMatrix();centers.setMatrixAt(flowerIndex,dummy.matrix);
+        centers.setColorAt(flowerIndex,color.setHex(type===2?0x9a6a3b:0xffe7a2));
+        for(let p=0;p<petalCounts[type];p++){
+          const angle=p*Math.PI*2/petalCounts[type];
+          dummy.position.set(x+Math.cos(angle)*.105,flowerY,z+Math.sin(angle)*.105);
+          dummy.rotation.set(0,-angle,0);dummy.scale.set(type===2?.65:.8,type===1?.2:.28,type===3?1.2:1);dummy.updateMatrix();petals.setMatrixAt(petalIndex,dummy.matrix);
+          petals.setColorAt(petalIndex,color.setHex(colors[type]));petalIndex++;
+        }
+        flowerIndex++;
       }
     });
+    for(const mesh of [petals,centers,stems,leaves]){
+      mesh.castShadow=false;mesh.receiveShadow=true;mesh.instanceMatrix.needsUpdate=true;
+      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;this._add(mesh);
+    }
   }
 
   _buildBridgeAndPlatforms() {
@@ -576,19 +631,6 @@ export class MeadowDetails {
       {minX:12,maxX:15,minZ:pz-1.5,maxZ:pz+1.5,topY:west,slopeX:slope},
       {minX:33,maxX:36,minZ:pz-1.5,maxZ:pz+1.5,topY:deckY,slopeX:eastSlope}
     );
-    const stones=[[-8,14],[-4,11],[0,8],[4,5],[8,2],[12,-1]];
-    stones.forEach(([x,z],i)=>{
-      const y=this.terrain.height(x,z)+.48,s=.9+(i%2)*.12;
-      const stone=new THREE.Mesh(new THREE.CylinderGeometry(s*.92,s,.5,7),new THREE.MeshStandardMaterial({color:i%2?0x9b9889:0xb1a995,roughness:.98,flatShading:true}));
-      stone.position.set(x,y-.25,z);stone.rotation.y=i*.37;stone.castShadow=stone.receiveShadow=true;stone.name='jumpable-stepping-stone';this._add(stone);
-      this.platforms.push({ shape: 'circle', x, z, radius: s * .82, topY: y });
-    });
-    [[-5,19],[1,16],[7,13]].forEach(([x,z],i)=>{
-      const y=this.terrain.height(x,z)+.78;
-      const block=new THREE.Mesh(new THREE.BoxGeometry(1.65,.78,1.65),i%2?planks:timber);
-      block.position.set(x,y-.39,z);block.rotation.y=i*.18;block.castShadow=block.receiveShadow=true;block.name='jumpable-wooden-block';this._add(block);
-      this.platforms.push({minX:x-.82,maxX:x+.82,minZ:z-.82,maxZ:z+.82,topY:y});
-    });
   }
 
   _buildButterflies() {
