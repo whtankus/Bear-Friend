@@ -128,9 +128,11 @@ export class PlayerPhysics {
     const nextX = clamp(oldX + this.vx * dt, -bx, bx);
     const nextZ = clamp(oldZ + this.vz * dt, -bz, bz);
     const feetY = Math.max(previousY, this.y);
-    // Axis-separated collision lets the bear slide around solid objects.
-    const xResolved = this._resolveCircles(nextX, oldZ, colliders, feetY);
-    const zResolved = this._resolveCircles(xResolved.x, nextZ, colliders, feetY);
+    // Axis-separated collision lets the bear slide around circular and rectangular obstacles.
+    const xCircle = this._resolveCircles(nextX, oldZ, colliders, feetY);
+    const xResolved = this._resolveRectangles(xCircle.x, oldZ, colliders, 'x', feetY);
+    const zCircle = this._resolveCircles(xResolved.x, nextZ, colliders, feetY);
+    const zResolved = this._resolveRectangles(zCircle.x, zCircle.z, colliders, 'z', feetY);
     this.x = clamp(zResolved.x, -bx, bx);
     this.z = clamp(zResolved.z, -bz, bz);
     if (Math.abs(this.x - nextX) > .001) this.vx = 0;
