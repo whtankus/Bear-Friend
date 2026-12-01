@@ -111,6 +111,9 @@ try {
   assert.equal(meadow.flowerPetals.count, 840, 'flower petals use instancing');
   assert.equal(meadow.flowerCenters.count, 168, 'flower centers match the flower count');
   assert.equal(meadow.lilyPads.count, 11, 'pond lilies are instanced');
+  assert.ok(meadow.objects.some((o) => o.name === 'woodland-pond-0'), 'additional woodland ponds are present');
+  assert.ok(meadow.objects.some((o) => o.name === 'bear-friend-forest-cabin'), 'a forest cabin is present');
+  assert.ok(meadow.objects.some((o) => o.name === 'woodland-mushroom-caps'), 'forest floor mushrooms are instanced');
   assert.equal(meadow.butterflies.length, 9, 'meadow wildlife groups are created');
   meadow.update(1 / 60, 4.5);
   assert.ok(meadow.ripples.every((ring) => Number.isFinite(ring.scale.x)), 'water ripples animate with finite transforms');
@@ -136,8 +139,8 @@ try {
   };
   const environment = new Environment(integratedScene, worldRng, integratedTerrain);
   assert.equal(environment.treeData.length, 90, 'original tree count stays stable');
-  assert.equal(environment.branches.count, 270, 'three branch instances are built per existing tree');
-  assert.equal(environment.leaf3.count, 270, 'additional foliage clusters are instanced');
+  assert.equal(environment.branches.count, 360, 'variable branch capacity supports up to four branches per tree');
+  assert.equal(environment.leaf3.count, 360, 'additional foliage clusters are instanced with variable branch counts');
   assert.equal(environment.leafCrown.count, 90, 'one rounded crown is built per existing tree');
   assert.ok(environment.gardenObjects.includes(environment.weather.drops), 'weather is included in meadow visibility');
   environment.setGardenVisible(false);
