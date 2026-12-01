@@ -117,6 +117,7 @@ try {
   assert.equal(meadow.stream.name, 'meadow-pond-outlet-stream', 'pond outlet stream is part of the forest water system');
   assert.ok(meadow.objects.some((object) => object.name === 'streak-garden-bed-1'), 'four flower beds are built beside the house');
   assert.equal(meadow.cabin.position.x, -22, 'forest house is placed beside the playable starting area');
+  assert.ok(meadow.cabin.getObjectByName('forest-house-back-window'), 'exterior house window matches the interior picture window');
   assert.equal(meadow.butterflies.length, 9, 'meadow wildlife groups are created');
   meadow.update(1 / 60, 4.5);
   assert.ok(meadow.ripples.every((ring) => Number.isFinite(ring.scale.x)), 'water ripples animate with finite transforms');
