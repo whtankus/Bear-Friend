@@ -137,14 +137,14 @@ export class LivingRoom {
     garland(-13.6, -10.8, 13.6, -10.8, 8.4); garland(-13.8, -10.4, -13.8, 10.4, 8.4); garland(13.8, -10.4, 13.8, 10.4, 8.4);
 
     // Continuous matched gable roof with a clean ridge and equal eaves.
-    const roofMaterial = mat(0x795563);
+    const roofMaterial = new T.MeshStandardMaterial({color:0x795563,roughness:.96,side:T.DoubleSide});
     const roofPanel = (negative) => {
       const z = negative ? -11.7 : 11.7;
       const v = negative ? [-14.6,7.55,z,14.6,7.55,z,14.6,12.05,0,-14.6,12.05,0]
         : [-14.6,12.05,0,14.6,12.05,0,14.6,7.55,z,-14.6,7.55,z];
       const geo = new T.BufferGeometry();
       geo.setAttribute('position',new T.BufferAttribute(new Float32Array(v),3));geo.setIndex([0,2,1,0,3,2]);geo.computeVertexNormals();
-      const panel = new T.Mesh(geo,new T.MeshStandardMaterial({color:0x795563,roughness:.96,side:T.DoubleSide}));
+      const panel = new T.Mesh(geo,roofMaterial);
       panel.castShadow=panel.receiveShadow=true;RM.add(panel);
       box(29.5,.32,.38,0xb78379,0,7.55,z);
     };
