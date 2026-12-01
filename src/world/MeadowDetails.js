@@ -486,7 +486,7 @@ export class MeadowDetails {
       const z=negative?-12.1:12.1;
       const v=negative?[-14.8,7.55,z,14.8,7.55,z,14.8,12.15,0,-14.8,12.15,0]:
         [-14.8,12.15,0,14.8,12.15,0,14.8,7.55,z,-14.8,7.55,z];
-      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(v),3));
       g.setIndex([0,2,1,0,3,2]);g.computeVertexNormals();
       const panel=new THREE.Mesh(g,roofMat);panel.castShadow=panel.receiveShadow=true;cabin.add(panel);
       box(29.8,.34,.42,trim,0,7.5,z);
