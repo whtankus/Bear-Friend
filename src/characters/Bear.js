@@ -12,15 +12,44 @@ export class BearFactory {
     this.mat = shared.mat;
 
     // Shared facial materials: reused by both bears and the bunny.
-    this.nose = this.mat(0x4a3027);
-    this.eye = this.mat(0x2e1f19);
-    this.eyeWhite = this.mat(0xfff9f2);
-    this.iris = this.mat(0x6b4637);
+    this.nose = new THREE.MeshStandardMaterial({ color: 0x4a3027, roughness: .34 });
+    this.eye = new THREE.MeshStandardMaterial({ color: 0x2e1f19, roughness: .16 });
+    this.eyeWhite = new THREE.MeshStandardMaterial({ color: 0xfff9f2, roughness: .24 });
+    this.iris = new THREE.MeshStandardMaterial({ color: 0x6b4637, roughness: .22 });
+    this.furTexture = typeof document !== 'undefined' ? this._makeFurTexture() : null;
     this.glint = new THREE.MeshBasicMaterial({ color: 0xffffff });
     this.inner = this.mat(0xe7a98f);
     this.cheek = new THREE.MeshStandardMaterial({ color: 0xf0a3b4, roughness: 1, transparent: true, opacity: .68 });
     this.pad = this.mat(0xeaa0b4);
     this.bowMat = this.mat(0xf27fa6);
+  }
+
+  _makeFurTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 128, 128);
+    let seed = 0x6f3a21;
+    const random = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (let i = 0; i < 720; i++) {
+      const x = random() * 128, y = random() * 128;
+      ctx.strokeStyle = i % 3 ? 'rgba(72,48,34,.055)' : 'rgba(255,255,255,.18)';
+      ctx.lineWidth = .35 + random() * .55;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (random() - .5) * 1.5, y - .8 - random() * 3.2);
+      ctx.stroke();
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(2.5, 2.5);
+    texture.anisotropy = 4;
+    texture.needsUpdate = true;
+    return texture;
   }
 
   // A scaled sphere parented to `parent`; the optional back-faced shell gives
@@ -78,6 +107,12 @@ export class BearFactory {
     const { mat, nose, eye, eyeWhite, iris, glint, inner, cheek, pad, bowMat } = this;
     const blob = this.blob.bind(this);
     const fur = mat(furColor);
+    if (this.furTexture) {
+      fur.map = this.furTexture;
+      fur.roughness = .98;
+      fur.metalness = 0;
+      fur.needsUpdate = true;
+    }
     const muz = mat(muzzleColor);
     const belly = mat(muzzleColor);
     const outline = new THREE.MeshBasicMaterial({ color: outlineColor, side: THREE.BackSide });
