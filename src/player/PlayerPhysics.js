@@ -42,7 +42,7 @@ export class PlayerPhysics {
     const bx = this.terrain.boundX, bz = this.terrain.boundZ;
     this.x = clamp(this.x + this.vx * dt, -bx, bx);
     this.z = clamp(this.z + this.vz * dt, -bz, bz);
-    if (mode === 'room') {
+    if (colliders && colliders.length) {
       for (const o of colliders) {
         const ox = this.x - o.x, oz = this.z - o.z, od = Math.hypot(ox, oz), mr = o.r + .55;
         if (od < mr && od > 0) { this.x = o.x + ox / od * mr; this.z = o.z + oz / od * mr; }
