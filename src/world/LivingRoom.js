@@ -122,6 +122,16 @@ export class LivingRoom {
       RM.add(new T.Line(g, new T.LineBasicMaterial({ color: 0xc9a27a })));
     }
     garland(-13.6, -10.8, 13.6, -10.8, 8.4); garland(-13.8, -10.4, -13.8, 10.4, 8.4); garland(13.8, -10.4, 13.8, 10.4, 8.4);
+
+    // Pitched pastel roof: two sloped panels meet at a raised ridge.
+    const roofAngle = Math.PI / 7;
+    const leftRoof = box(29.2, .48, 12.5, 0x9c6874, 0, 9.7, -5.45);
+    leftRoof.rotation.x = -roofAngle;
+    const rightRoof = box(29.2, .48, 12.5, 0x9c6874, 0, 9.7, 5.45);
+    rightRoof.rotation.x = roofAngle;
+    box(29.8, .62, .8, 0x754b59, 0, 12.05, 0);
+    box(29.4, .34, .38, 0xb78379, 0, 7.35, -11.0);
+    box(29.4, .34, .38, 0xb78379, 0, 7.35, 11.0);
   }
 
   animate(tm) {
