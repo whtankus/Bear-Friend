@@ -18,7 +18,7 @@ export class MeadowLife {
       for (const side of [-1,1]) { const x=p[0]+nx*w*side,z=p[1]+nz*w*side; vertices.push(x,this.terrain.height(x,z)+.18,z); }
       if(i<path.length-1){const q=i*2;indices.push(q,q+1,q+2,q+1,q+3,q+2);}
     }
-    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.setIndex(indices);geo.computeVertexNormals();
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(vertices),3));geo.setIndex(indices);geo.computeVertexNormals();
     const river=this.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x70bdd7,transparent:true,opacity:.82,roughness:.2,metalness:.05,side:THREE.DoubleSide})));
     river.name='meadow-river';
     const bridge=new THREE.Group();bridge.name='river-wooden-bridge';
