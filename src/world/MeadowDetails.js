@@ -185,7 +185,7 @@ export class MeadowDetails {
       color.setHSL(.08 + this.random() * .035, .08 + this.random() * .08, .37 + this.random() * .13);
       this.rocks.setColorAt(i, color);
       const groundY = this.terrain.height(x, z);
-      const verticalScale = scale * (.65 + this.random() * .3);
+      const verticalScale = dummy.scale.y;
       const topY = groundY + scale * .27 + verticalScale;
       // Small stones remain simple obstacles; larger rocks can be climbed.
       this.colliders.push({ x, z, r: scale * .72, topY });
