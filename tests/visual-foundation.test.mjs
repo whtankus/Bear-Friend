@@ -4,6 +4,7 @@ import { BearFactory, applyBearColor } from '../src/characters/Bear.js';
 import { poseBear } from '../src/characters/CharacterAnimation.js';
 import { GLBCharacterLoader } from '../src/characters/GLBCharacter.js';
 import { MeadowDetails } from '../src/world/MeadowDetails.js';
+import { WeatherSystem } from '../src/world/WeatherSystem.js';
 
 const scene = new THREE.Scene();
 const shared = {
@@ -112,9 +113,19 @@ try {
   assert.equal(meadow.butterflies.length, 9, 'meadow wildlife groups are created');
   meadow.update(1 / 60, 4.5);
   assert.ok(meadow.ripples.every((ring) => Number.isFinite(ring.scale.x)), 'water ripples animate with finite transforms');
+
+  const weather = new WeatherSystem(meadowScene, terrain);
+  weather.update(1 / 60, 0, 0, 0, 'room');
+  assert.equal(weather.state, 'clear', 'weather cycle pauses while inside the living room');
+  weather.remaining = 0;
+  weather.update(1 / 60, 1 / 60, 0, 0, 'garden');
+  assert.notEqual(weather.state, 'clear', 'meadow weather transitions from clear into precipitation');
+  assert.equal(weather.drops.visible, true, 'rain is visible only in the meadow');
+  weather.update(1 / 60, 2 / 60, 0, 0, 'room');
+  assert.equal(weather.drops.visible, false, 'rain disappears when returning indoors');
 } finally {
   if (previousDocument === undefined) delete globalThis.document;
   else globalThis.document = previousDocument;
 }
 
-console.log('Visual foundation tests passed:', meshCount, 'bear meshes; six animation states; GLB adapter; meadow details');
+console.log('Visual foundation tests passed:', meshCount, 'bear meshes; six animation states; GLB adapter; meadow details; meadow weather');
