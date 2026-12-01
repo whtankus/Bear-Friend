@@ -52,7 +52,11 @@ export class CompanionController {
     root.position.z = clamp(root.position.z, -boundZ, boundZ);
     root.position.y = this.terrain.height(root.position.x, root.position.z);
 
-    poseBear(this.bear, dt, this._walkBlend * 4.5, false, 0, 0, tm);
+    const companionSpeed = this._walkBlend * 4.5;
+    poseBear(this.bear, dt, companionSpeed, false, 0, 0, tm, {
+      grounded: true,
+      run: this.speed > 6.2,
+    });
     if (this._walkBlend < 0.12) emotes.applyDelayed(this.bear);
   }
 }

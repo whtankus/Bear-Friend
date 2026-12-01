@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { MeadowDetails } from './MeadowDetails.js';
+import { WeatherSystem } from './WeatherSystem.js';
 
 // Wind sway injected into an instanced material's vertex shader. `timeUniform`
 // is shared so one assignment per frame animates every swaying mesh.
@@ -27,20 +29,24 @@ export class Environment {
     this._color = new THREE.Color();
 
     this._buildTrees();
+    this._buildTreeDetails();
     this._buildFlowers();
     this._buildClouds();
     this._buildGrass();
     this._buildWater();
     this._buildStars();
     this._buildFireflies();
+    this.details = new MeadowDetails(scene, terrain);
+    this.weather = new WeatherSystem(scene, terrain);
 
-    this.gardenObjects = [terrain.mesh, this.trunk, this.leaf1, this.leaf2, this.flowers,
-      ...this.clouds, this.grass, this.water, this.stars, this.fireflies];
+    this.gardenObjects = [terrain.mesh, this.trunk, this.branches, this.leaf1, this.leaf2, this.leaf3, this.leafCrown, this.flowers,
+      ...this.clouds, this.grass, this.water, this.stars, this.fireflies, ...this.details.objects, this.weather.drops];
   }
 
   _buildTrees() {
     const { rng, terrain, scene, _dummy: dum, _color: c } = this;
     const N = 90;
+    this.treeData = [];
     this.trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.22, .32, 1.6, 6),
       new THREE.MeshStandardMaterial({ color: 0xb98a68, roughness: 1 }), N);
     const leafGeo = new THREE.ConeGeometry(1.5, 2.6, 7);
@@ -63,8 +69,68 @@ export class Environment {
       else c.setHSL(.3 + rng() * .08, .36, .5 + rng() * .1);
       this.leaf1.setColorAt(i, c);
       this.leaf2.setColorAt(i, c);
+      // Record the already-generated transform without drawing from the shared
+      // RNG; new branches/canopies must not reshuffle later meadow systems.
+      this.treeData.push({ x, z, y, scale: s, rotation: r });
     }
     [this.trunk, this.leaf1, this.leaf2].forEach((m) => { m.castShadow = true; scene.add(m); });
+  }
+
+  _buildTreeDetails() {
+    const { scene, _dummy: dum } = this;
+    const count = this.treeData.length;
+    const branchMaterial = this.trunk.material;
+    this.branches = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(.055, .12, 1.15, 5), branchMaterial, count * 3
+    );
+    const canopyGeometry = new THREE.IcosahedronGeometry(.92, 1);
+    const canopyMaterial = this.leaf1.material;
+    this.leaf3 = new THREE.InstancedMesh(canopyGeometry, canopyMaterial, count * 3);
+    this.leafCrown = new THREE.InstancedMesh(canopyGeometry, canopyMaterial, count);
+    const color = new THREE.Color();
+
+    for (let i = 0; i < count; i++) {
+      const tree = this.treeData[i], s = tree.scale;
+      this.leaf1.getColorAt(i, color);
+      for (let j = 0; j < 3; j++) {
+        const angle = tree.rotation + j * Math.PI * 2 / 3;
+        dum.position.set(
+          tree.x + Math.cos(angle) * .46 * s,
+          tree.y + 1.55 * s,
+          tree.z + Math.sin(angle) * .46 * s
+        );
+        dum.rotation.set(Math.cos(angle) * .78, -angle, Math.sin(angle) * .78);
+        dum.scale.set(s * .72, s * .76, s * .72);
+        dum.updateMatrix();
+        this.branches.setMatrixAt(i * 3 + j, dum.matrix);
+
+        dum.position.set(
+          tree.x + Math.cos(angle) * .78 * s,
+          tree.y + 3.25 * s,
+          tree.z + Math.sin(angle) * .78 * s
+        );
+        dum.rotation.set(0, angle, 0);
+        dum.scale.setScalar(s * .62);
+        dum.updateMatrix();
+        this.leaf3.setMatrixAt(i * 3 + j, dum.matrix);
+        this.leaf3.setColorAt(i * 3 + j, color);
+      }
+
+      dum.position.set(tree.x, tree.y + 4.05 * s, tree.z);
+      dum.rotation.set(0, tree.rotation, 0);
+      dum.scale.setScalar(s * .78);
+      dum.updateMatrix();
+      this.leafCrown.setMatrixAt(i, dum.matrix);
+      this.leafCrown.setColorAt(i, color);
+    }
+
+    [this.branches, this.leaf3, this.leafCrown].forEach((mesh) => {
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      scene.add(mesh);
+    });
   }
 
   _buildFlowers() {
@@ -183,7 +249,9 @@ export class Environment {
     this.gardenObjects.forEach((o) => { o.visible = visible; });
   }
 
-  animate(dt, tm, night) {
+  animate(dt, tm, night, ix = 0, iz = 0, mode = this.terrain.mode) {
+    this.details.update(dt, tm);
+    this.weather.update(dt, tm, ix, iz, mode);
     this.timeUniform.value = tm;
     this.waterTexture.offset.x += dt * .02;
     this.waterTexture.offset.y += dt * .012;

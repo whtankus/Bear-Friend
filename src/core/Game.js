@@ -167,7 +167,7 @@ export class Game {
     this.collectibles.update(tm);
     if (mode === 'garden') this.dayNight.update(dt);
     const night = this.dayNight.night;
-    this.environment.animate(dt, tm, night);
+    this.environment.animate(dt, tm, night, ix, iz, mode);
     this.environment.updateFireflies(dt, tm, ix, iz, mode, night);
     this.spark.update(dt, tm, ix, iy, iz, P.face, this.collectibles.items, night);
     this.cameraRig.update(dt, ix, iy, iz);

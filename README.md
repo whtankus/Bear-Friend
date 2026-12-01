@@ -46,26 +46,26 @@ The production website is generated in `dist/`.
 
 - `src/core/`: game composition, fixed-step loop, disposal and shared utilities
 - `src/player/`: input, custom character movement/physics and player integration
-- `src/characters/`: bear, bunny, Memory Spark and companion animation
+- `src/characters/`: bear rig, GLB character adapter, bunny, Memory Spark and companion animation
 - `src/camera/`: third-person camera controller
-- `src/world/`: terrain, meadow environment, living room, petals, lighting and day/night cycle
+- `src/world/`: terrain, meadow environment/details/weather, living room, petals, lighting and day/night cycle
 - `src/systems/`: audio, local saving, quests and collectibles
 - `src/interactions/`: emotes
 - `src/ui/`: HUD, menus and settings
 - `tests/verification/`: portable lifecycle, game-loop, save-validation and HTML-injection checks
-- `tests/companion-gameplay.test.mjs`: background-tab pause/resume and loop cleanup regression checks
+- `tests/companion-gameplay.test.mjs`: background-tab pause/resume and loop cleanup regression checks\n- `tests/visual-foundation.test.mjs`: bear rig, animation-state, customisation and GLB adapter checks\n- `assets/characters/README.md`: Blender-to-GLB character authoring and export contract
 
 ## Current scope and limitations
 
-- The bear and companion are procedural placeholder models; custom Blender-authored GLB models are not included yet.
-- Movement uses a custom controller, not Rapier.
+- The bear and companion are still generated procedurally; custom Blender-authored GLB files are not present yet. The Phase 2 visual-foundation branch adds a GLB loading/animation adapter and an asset contract, but does not silently load a missing model.
+- Movement uses a custom controller, not Rapier. Keep it authoritative when adding animated GLB models; locomotion clips should be in-place.
 - Friends and quests are local prototype systems. Progress is stored in browser `localStorage` on the current device.
 - There is no live multiplayer, Supabase account system, remote profile storage or production chat backend yet.
-- The current world includes the living room and meadow; the larger story regions are future development.
+- The current world includes the living room and meadow; the larger story regions are future development. The meadow has instanced rock/flower details, a terrain-following path, pond lily pads/ripples, butterflies and a lightweight rain cycle. Ambient wildlife recordings and real-time planar water reflections are not included yet.
 
 ## GitHub Pages
 
 The repository's GitHub Actions workflow builds the Vite project and deploys `dist/` to GitHub Pages. The relative Vite base path (`./`) supports the repository's project-site URL.
 
 
-The companion gameplay regression test runs as part of `npm test`.
+The companion gameplay and character/meadow visual-foundation regression tests run as part of `npm test`.
