@@ -475,7 +475,13 @@ export class MeadowDetails {
     };
     // Same 28 x 22 footprint as the playable room.
     box(28.8,.65,22.8,dark,0,.05,0);
-    box(28,7,.55,wood,0,4,-10.8);
+    // Matching wide rear window aligns with the picture window inside the living room.
+    box(8,7,.55,wood,-10,4,-10.8);box(8,7,.55,wood,10,4,-10.8);
+    box(28,2,.55,wood,0,1,-10.8);box(28,.15,.55,wood,0,7.475,-10.8);
+    const backWindow=box(11.6,5.8,.1,glass,0,4.65,-11.12);backWindow.name='forest-house-back-window';
+    box(11.9,.22,.22,trim,0,7.55,-11.18);box(11.9,.22,.22,trim,0,1.75,-11.18);
+    box(.22,5.95,.22,trim,-5.95,4.65,-11.18);box(.22,5.95,.22,trim,5.95,4.65,-11.18);
+    box(.16,5.55,.18,trim,0,4.65,-11.22);box(11.5,.16,.18,trim,0,4.65,-11.22);
     box(.55,7,22,wood,-13.8,4,0);box(.55,7,22,wood,13.8,4,0);
     box(11.8,7,.55,wood,-8.1,4,10.8);box(11.8,7,.55,wood,8.1,4,10.8);
     box(28,.7,.6,trim,0,7.35,10.8);
