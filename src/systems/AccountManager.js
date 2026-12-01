@@ -97,7 +97,7 @@ export class AccountManager {
     const userId = user.id;
     const { data: profile, error } = await this.client
       .from('profiles')
-      .select('id,username,display_name,theme,mascot,login_streak,last_login_date,streak_timezone')
+      .select('id,username,display_name,theme,mascot,login_streak,best_login_streak,last_login_date,streak_timezone')
       .eq('id', userId)
       .single();
     if (error) throw error;
@@ -128,13 +128,17 @@ export class AccountManager {
     this.profile = {
       ...profile,
       login_streak: Number(streak?.login_streak ?? profile.login_streak) || 0,
+      best_login_streak: Number(streak?.best_login_streak ?? profile.best_login_streak ?? streak?.login_streak ?? profile.login_streak) || 0,
       last_login_date: streak?.last_login_date ?? profile.last_login_date,
       streak_timezone: streak?.streak_timezone ?? profile.streak_timezone,
       heart_count: Math.max(0, Number(hearts?.heart_count) || 0),
       cloudSave: cloudSave && typeof cloudSave.save_data === 'object'
         ? { save_data: cloudSave.save_data, revision: Number(cloudSave.revision) || 0 }
         : null,
-      bloom_count: [3, 7, 14, 30, 50, 100].filter(day => Number(streak?.login_streak ?? profile.login_streak) >= day).length,
+      garden_flower_count: Math.min(7, Math.max(
+        Number(streak?.login_streak ?? profile.login_streak) || 0,
+        Number(streak?.best_login_streak ?? profile.best_login_streak) || 0
+      )),
       garden_item_count: Array.isArray(garden?.owned) ? garden.owned.length : 0,
       petal_points: Math.max(0, Number(garden?.petal_points) || 0),
     };
