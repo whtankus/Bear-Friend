@@ -27,22 +27,106 @@ export class MeadowLife {
     for(const side of [-1,1]) for(let i=0;i<6;i++){const post=new THREE.Mesh(new THREE.BoxGeometry(.14,.78,.14),wood);post.position.set(2+Math.cos(.36)*side*1.35,.98+this.terrain.height(2,-22),-22+Math.sin(.36)*side*1.35+(i-2.5)*1.25);post.castShadow=true;bridge.add(post);}
     this.add(bridge);
   }
-  _animal(kind,x,z,color) {
-    const group=new THREE.Group();group.name='meadow-npc-'+kind;
-    const fur=new THREE.MeshStandardMaterial({color,roughness:.96}),dark=new THREE.MeshStandardMaterial({color:0x49372f,roughness:.9}),sphere=new THREE.SphereGeometry(1,12,9);
-    const part=(material,pos,scale)=>{const mesh=new THREE.Mesh(sphere,material);mesh.position.set(...pos);mesh.scale.set(...scale);mesh.castShadow=true;group.add(mesh);return mesh;};
-    part(fur,[0,.5,0],kind==='deer'?[.4,.48,.68]:kind==='duck'?[.34,.28,.45]:[.38,.34,.56]);
-    const head=part(fur,[0,.95,.34],kind==='deer'?[.29,.31,.3]:[.25,.24,.28]);
-    part(dark,[0,.91,.59],[.09,.06,.06]);
-    for(const sx of [-1,1])for(const sz of [-1,1])part(fur,[sx*.2,.18,sz*.25],[.085,.22,.085]);
-    if(kind==='deer')for(const sx of [-1,1]){part(dark,[sx*.17,1.38,.32],[.045,.28,.045]);part(dark,[sx*.28,1.58,.32],[.11,.045,.045]);}
-    if(kind==='fox')part(fur,[0,.48,-.62],[.15,.16,.48]);
-    group.position.set(x,this.terrain.height(x,z),z);this.add(group);
-    group.userData={kind,baseX:x,baseZ:z,phase:this.random()*Math.PI*2,head};this.animals.push(group);
+  _animal(kind,x,z,color,variant=0) {
+    const root=new THREE.Group();root.name='meadow-npc-'+kind;
+    const fur=new THREE.MeshStandardMaterial({color,roughness:.94});
+    const furLight=new THREE.MeshStandardMaterial({color:kind==='deer'?0xe5bd8c:kind==='fox'?0xe8a06a:0xf7e9c9,roughness:.96});
+    const dark=new THREE.MeshStandardMaterial({color:kind==='duck'?0x493b30:0x342720,roughness:.92});
+    const eyeMat=new THREE.MeshStandardMaterial({color:0x171411,roughness:.24});
+    const shine=new THREE.MeshBasicMaterial({color:0xffffff});
+    const noseMat=new THREE.MeshStandardMaterial({color:kind==='duck'?0xd98b36:0x30231d,roughness:.55});
+    const bodyRig=new THREE.Group();root.add(bodyRig);
+    const sphere=new THREE.SphereGeometry(1,20,14);
+    const part=(parent,material,pos,scale,geometry=sphere)=>{
+      const mesh=new THREE.Mesh(geometry,material);mesh.position.set(...pos);mesh.scale.set(...scale);
+      mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
+    };
+    const limb=(parent,material,x,y,z,upper,lower,hoofMaterial=dark)=>{
+      const pivot=new THREE.Group();pivot.position.set(x,y,z);parent.add(pivot);
+      part(pivot,material,[0,-upper*.48,0],[.105,upper*.62,.115]);
+      const knee=new THREE.Group();knee.position.y=-upper*.88;pivot.add(knee);
+      part(knee,material,[0,-lower*.42,0],[.075,lower*.58,.085]);
+      part(knee,hoofMaterial,[0,-lower*.86,.025],[.095,.075,.12]);
+      return {pivot,knee};
+    };
+    let head,tail,wings=[],ears=[],legs=[];
+    if(kind==='deer'){
+      part(bodyRig,fur,[0,1.02,-.04],[.48,.5,.82]);
+      part(bodyRig,furLight,[0,.83,.39],[.34,.22,.38]);
+      const neck=new THREE.Group();neck.position.set(0,1.18,.48);neck.rotation.x=-.34;bodyRig.add(neck);
+      part(neck,fur,[0,.38,.04],[.25,.55,.27]);
+      head=new THREE.Group();head.position.set(0,.83,.11);neck.add(head);
+      part(head,fur,[0,.02,.13],[.29,.3,.32]);
+      part(head,furLight,[0,-.12,.39],[.2,.15,.27]);
+      part(head,noseMat,[0,-.11,.61],[.085,.065,.08]);
+      for(const side of [-1,1]){
+        part(head,eyeMat,[side*.235,.09,.29],[.045,.055,.035]);
+        part(head,shine,[side*.245,.112,.32],[.014,.016,.012]);
+        const ear=part(head,fur,[side*.34,.27,.02],[.12,.075,.24]);ear.rotation.z=side*.42;ears.push(ear);
+        part(head,furLight,[side*.35,.28,.04],[.065,.035,.16]).rotation.z=side*.42;
+        if(variant!==2){
+          const antlerBase=new THREE.Group();antlerBase.position.set(side*.13,.28,-.01);head.add(antlerBase);
+          const branch=(a,b,r=.045)=>{
+            const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=new THREE.Vector3().subVectors(B,A);
+            const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r*.65,r,d.length(),7),furLight);
+            mesh.position.copy(A).add(B).multiplyScalar(.5);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());mesh.castShadow=true;antlerBase.add(mesh);
+          };
+          branch([0,0,0],[side*.06,.38,0],.055);
+          branch([side*.04,.2,0],[side*.19,.34,.015],.035);
+          branch([side*.05,.28,0],[-side*.1,.4,.015],.03);
+        }
+      }
+      tail=part(bodyRig,fur,[0,1.08,-.86],[.12,.14,.22]);
+      for(const side of [-1,1])for(const z of [-.52,.5])legs.push(limb(bodyRig,fur,side*.29,.78,z,.42,.43));
+    } else if(kind==='fox'){
+      part(bodyRig,fur,[0,.73,-.04],[.42,.39,.78]);
+      part(bodyRig,furLight,[0,.52,.35],[.29,.17,.43]);
+      const chest=new THREE.Group();chest.position.set(0,.78,.47);chest.rotation.x=-.18;bodyRig.add(chest);
+      part(chest,fur,[0,.22,0],[.22,.38,.23]);
+      head=new THREE.Group();head.position.set(0,.55,.18);chest.add(head);
+      part(head,fur,[0,0,.05],[.3,.27,.31]);
+      part(head,furLight,[0,-.13,.34],[.19,.13,.32]);
+      part(head,noseMat,[0,-.09,.62],[.07,.06,.08]);
+      for(const side of [-1,1]){
+        const ear=part(head,fur,[side*.19,.32,.02],[.105,.24,.1],new THREE.ConeGeometry(1,1,9));ears.push(ear);
+        part(head,dark,[side*.205,.31,.085],[.05,.14,.035]);
+        part(head,eyeMat,[side*.22,.075,.24],[.04,.05,.03]);
+        part(head,shine,[side*.23,.092,.265],[.012,.014,.01]);
+      }
+      tail=new THREE.Group();tail.position.set(0,.8,-.67);bodyRig.add(tail);
+      const tailBase=part(tail,fur,[0,.02,-.35],[.22,.22,.52]);tailBase.rotation.x=-.62;
+      const tailTip=part(tail,furLight,[0,.19,-.69],[.18,.18,.23]);tailTip.rotation.x=-.62;
+      for(const side of [-1,1])for(const z of [-.48,.43])legs.push(limb(bodyRig,fur,side*.25,.51,z,.29,.31));
+    } else {
+      part(bodyRig,fur,[0,.53,-.02],[.39,.43,.62]);
+      part(bodyRig,furLight,[0,.44,.34],[.28,.24,.34]);
+      const neck=new THREE.Group();neck.position.set(0,.7,.35);neck.rotation.x=-.22;bodyRig.add(neck);
+      part(neck,fur,[0,.21,.02],[.17,.34,.18]);
+      head=new THREE.Group();head.position.set(0,.48,.1);neck.add(head);
+      part(head,fur,[0,0,.04],[.22,.2,.23]);
+      part(head,noseMat,[0,-.045,.28],[.19,.075,.23],new THREE.ConeGeometry(1,1,8));
+      for(const side of [-1,1]){
+        part(head,eyeMat,[side*.17,.075,.17],[.027,.035,.025]);
+        part(head,shine,[side*.177,.088,.19],[.009,.01,.008]);
+        const wing=part(bodyRig,fur,[side*.34,.61,-.05],[.12,.25,.4]);wing.rotation.z=side*.18;wings.push(wing);
+      }
+      for(const side of [-1,1]){
+        const foot=part(bodyRig,noseMat,[side*.2,.16,.08],[.07,.12,.2]);foot.rotation.x=-.25;
+      }
+      tail=part(bodyRig,fur,[0,.65,-.59],[.12,.12,.22]);
+      for(const side of [-1,1])legs.push(limb(bodyRig,fur,side*.2,.28,-.12,.12,.13,noseMat));
+    }
+    root.position.set(x,this.terrain.height(x,z),z);this.add(root);
+    root.userData={kind,variant,baseX:x,baseZ:z,phase:this.random()*Math.PI*2,head,bodyRig,tail,legs,wings,ears,
+      speed:0,roamRadius:kind==='deer'?5.5:kind==='fox'?4.2:2.6,seed:this.random()*100};
+    this.animals.push(root);
+    return root;
   }
   _animals() {
-    this._animal('deer',-35,18,0xb77b4e);this._animal('fox',48,28,0xc96f3d);this._animal('deer',68,-47,0xc18b5a);
-    for(let i=0;i<3;i++)this._animal('duck',-12+i*2.8,-26+i*.8,0xf0d18a);
+    this._animal('deer',-35,18,0xb77b4e,0);
+    this._animal('fox',48,28,0xc96f3d,0);
+    this._animal('deer',68,-47,0xc18b5a,2);
+    for(let i=0;i<3;i++)this._animal('duck',-12+i*2.8,-26+i*.8,0xd9b879,i);
   }
   _insects() {
     const colors=[0xffdf82,0xffa8c8,0xb6e6ff];
@@ -56,7 +140,47 @@ export class MeadowLife {
   }
   update(dt,time,ix,iz,mode) {
     const visible=mode==='garden';this.objects.forEach(object=>object.visible=visible);if(!visible)return;
-    this.animals.forEach(group=>{const u=group.userData,p=u.phase;group.position.x=u.baseX+Math.sin(time*.2+p)*.5;group.position.z=u.baseZ+Math.cos(time*.17+p)*.38;group.position.y=this.terrain.height(group.position.x,group.position.z);group.rotation.y=Math.sin(time*.18+p)*.25;u.head.rotation.x=Math.sin(time*1.2+p)*.07;});
+    this.animals.forEach(group=>{
+      const u=group.userData,p=u.phase,kind=u.kind;
+      const dx=ix-group.position.x,dz=iz-group.position.z,playerDistance=Math.hypot(dx,dz);
+      const startled=playerDistance<(kind==='duck'?2.8:4.2);
+      const fleeAngle=Math.atan2(-dx,-dz);
+      const wanderAngle=u.seed+Math.sin(time*.13+p)*.9+Math.cos(time*.071+p)*.55;
+      const desiredAngle=startled?fleeAngle:wanderAngle;
+      const targetSpeed=startled?(kind==='deer'?4.2:kind==='fox'?3.4:1.7):(kind==='duck'?.22:.55+Math.sin(time*.3+p)*.16);
+      const turn= Math.atan2(Math.sin(desiredAngle-group.rotation.y),Math.cos(desiredAngle-group.rotation.y));
+      group.rotation.y+=turn*Math.min(1,dt*(startled?5:1.4));
+      u.speed+=(targetSpeed-u.speed)*(1-Math.exp(-dt*(startled?5:2)));
+      const roam=Math.hypot(group.position.x-u.baseX,group.position.z-u.baseZ);
+      if(!startled&&roam>u.roamRadius){u.seed=Math.atan2(u.baseX-group.position.x,u.baseZ-group.position.z);}
+      const stride=u.speed*dt;
+      group.position.x+=Math.sin(group.rotation.y)*stride;
+      group.position.z+=Math.cos(group.rotation.y)*stride;
+      group.position.x=Math.max(-98,Math.min(98,group.position.x));
+      group.position.z=Math.max(-98,Math.min(98,group.position.z));
+      const ground=this.terrain.height(group.position.x,group.position.z);
+      const gait=Math.sin(time*(kind==='duck'?5: u.speed>1.2?9:3)+p);
+      const walking=u.speed>.65;
+      group.position.y=ground+(kind==='duck'?.045+Math.sin(time*2.3+p)*.045:Math.abs(gait)*.035*(walking?1:.3));
+      u.bodyRig.rotation.z=walking?Math.sin(time*(startled?8:4)+p)*.035:Math.sin(time*.7+p)*.018;
+      u.bodyRig.rotation.x=walking?Math.sin(time*(startled?9:4.5)+p)*.045:Math.sin(time*.8+p)*.025;
+      if(u.head){
+        const grazing=!startled&&kind!=='duck'&&Math.sin(time*.22+p)>.76;
+        const alert=startled?-.12:0;
+        const nod=kind==='duck'?Math.sin(time*2.1+p)*.055:Math.sin(time*1.1+p)*.035;
+        u.head.rotation.x+=( (grazing?.42:alert+nod)-u.head.rotation.x )*Math.min(1,dt*2.2);
+        u.head.rotation.z=Math.sin(time*.8+p)*.025;
+      }
+      u.legs.forEach((leg,index)=>{
+        const phase=p+(index===0||index===3?0:Math.PI);
+        const swing=walking?Math.sin(time*(startled?10:6)+phase)*.48:Math.sin(time*1.3+phase)*.025;
+        leg.pivot.rotation.x=swing;
+        leg.knee.rotation.x=walking?Math.max(0,-swing)*.8:0;
+      });
+      if(u.tail)u.tail.rotation.x=Math.sin(time*(startled?8:1.8)+p)*(startled?.28:.09);
+      if(kind==='duck')u.wings.forEach((wing,index)=>{wing.rotation.z=(index===0?-1:1)*(.18+Math.sin(time*3+p)*.035+(startled?Math.abs(Math.sin(time*11+p))*.2:0));});
+      if(kind==='deer')u.ears.forEach((ear,index)=>{ear.rotation.z=(index===0?-1:1)*(.42+Math.sin(time*2.2+p+index)*.06);});
+    });
     this.insects.forEach(group=>{const u=group.userData,p=u.phase;group.position.set(u.x+Math.sin(time*.8+p)*.75,this.terrain.height(u.x,u.z)+1.2+Math.sin(time*2+p)*.42,u.z+Math.cos(time*.6+p)*.65);const flap=Math.sin(time*22+p)*.75;u.left.rotation.z=flap;u.right.rotation.z=-flap;});
   }
 }
