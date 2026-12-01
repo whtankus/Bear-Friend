@@ -28,6 +28,7 @@ export class Environment {
     this._dummy = new THREE.Object3D();
     this._color = new THREE.Color();
 
+    this.colliders = [];
     this._buildTrees();
     this._buildTreeDetails();
     this._buildFlowers();
@@ -72,6 +73,7 @@ export class Environment {
       // Record the already-generated transform without drawing from the shared
       // RNG; new branches/canopies must not reshuffle later meadow systems.
       this.treeData.push({ x, z, y, scale: s, rotation: r });
+      this.colliders.push({ x, z, r: .72 * s });
     }
     [this.trunk, this.leaf1, this.leaf2].forEach((m) => { m.castShadow = true; scene.add(m); });
   }
