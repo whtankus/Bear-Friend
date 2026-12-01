@@ -75,7 +75,7 @@ export class Environment {
       // Record the already-generated transform without drawing from the shared
       // RNG; new branches/canopies must not reshuffle later meadow systems.
       this.treeData.push({ x, z, y, scale: s, rotation: r, type: i % 4 });
-      this.colliders.push({ x, z, r: .72 * s });
+      this.colliders.push({ x, z, r: .38 * s });
     }
     [this.trunk, this.leaf1, this.leaf2].forEach((m) => { m.castShadow = true; scene.add(m); });
   }

@@ -135,7 +135,26 @@ export class LivingRoom {
       RM.add(m);
       return m;
     });
-    COL.push({ x: -11.5, z: -8, r: .8 }, { x: 11.5, z: -8, r: .7 }, { x: -4, z: 6, r: .35 });
+    // Solid furniture footprints. The bear radius is added by PlayerPhysics.
+    COL.push(
+      { x: -11.5, z: -8, r: .58 },
+      { x: 11.5, z: -8, r: .42 },
+      { x: -4, z: 6, r: .28 },
+      // Sofa base and cushions.
+      { minX: 4.7, maxX: 7.3, minZ: 4.35, maxZ: 5.65 },
+      // Room side and back walls.
+      { minX: -14, maxX: -13.72, minZ: -11, maxZ: 11 },
+      { minX: 13.72, maxX: 14, minZ: -11, maxZ: 11 },
+      { minX: -14, maxX: 14, minZ: -11.15, maxZ: -10.85 },
+      // Front wall segments preserve the central garden doorway.
+      { minX: -14, maxX: -10.5, minZ: 10.85, maxZ: 11.15 },
+      { minX: -6.3, maxX: -1.72, minZ: 10.85, maxZ: 11.15 },
+      { minX: 1.72, maxX: 6.3, minZ: 10.85, maxZ: 11.15 },
+      { minX: 10.5, maxX: 14, minZ: 10.85, maxZ: 11.15 },
+      // Window sections are solid at bear height; the visible glass remains decorative.
+      { minX: -10.5, maxX: -6.3, minZ: 10.85, maxZ: 11.15 },
+      { minX: 6.3, maxX: 10.5, minZ: 10.85, maxZ: 11.15 }
+    );
 
     // Pastel fairy lights.
     const bm = [0xffd36b, 0xff9ec0, 0xc9a6ff, 0x8fd3ff].map((c) => new T.MeshBasicMaterial({ color: c })), bgm = new T.SphereGeometry(.17, 10, 8);

@@ -184,7 +184,14 @@ export class MeadowDetails {
       this.rocks.setMatrixAt(i, dummy.matrix);
       color.setHSL(.08 + this.random() * .035, .08 + this.random() * .08, .37 + this.random() * .13);
       this.rocks.setColorAt(i, color);
-      this.colliders.push({ x, z, r: scale * .72 });
+      const groundY = this.terrain.height(x, z);
+      const verticalScale = dummy.scale.y;
+      const topY = groundY + scale * .27 + verticalScale;
+      // Small stones remain simple obstacles; larger rocks can be climbed.
+      this.colliders.push({ x, z, r: scale * .72, topY });
+      if (scale >= .78) {
+        this.platforms.push({ shape: 'circle', x, z, radius: scale * .62, topY });
+      }
     }
     this.rocks.instanceMatrix.needsUpdate = true;
     if (this.rocks.instanceColor) this.rocks.instanceColor.needsUpdate = true;
@@ -574,7 +581,7 @@ export class MeadowDetails {
       const y=this.terrain.height(x,z)+.48,s=.9+(i%2)*.12;
       const stone=new THREE.Mesh(new THREE.CylinderGeometry(s*.92,s,.5,7),new THREE.MeshStandardMaterial({color:i%2?0x9b9889:0xb1a995,roughness:.98,flatShading:true}));
       stone.position.set(x,y-.25,z);stone.rotation.y=i*.37;stone.castShadow=stone.receiveShadow=true;stone.name='jumpable-stepping-stone';this._add(stone);
-      this.platforms.push({minX:x-s*.9,maxX:x+s*.9,minZ:z-s*.9,maxZ:z+s*.9,topY:y});
+      this.platforms.push({ shape: 'circle', x, z, radius: s * .82, topY: y });
     });
     [[-5,19],[1,16],[7,13]].forEach(([x,z],i)=>{
       const y=this.terrain.height(x,z)+.78;

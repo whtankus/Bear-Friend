@@ -148,6 +148,7 @@ export class Game {
     this.scene.fog.density = mode === 'room' ? 0 : .009;
     P.resetTo(0, 5);
     this.bunny.reset();
+    this.bunny.setColliders(mode === 'room' ? this.room.colliders : this.environment.colliders);
     this.cameraRig.snapTo(P.x, P.y, P.z);
     this.hud.setModeLabel(mode);
     this.collectibles.scatterAll();
