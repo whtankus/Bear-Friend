@@ -8,7 +8,7 @@ function make(name, extra) {
     constructor(...args) {
       if (name === 'WebGLRenderer' && globalThis.__FAIL_WEBGL) throw new Error('Error creating WebGL context.');
       log('new ' + name + '(' + fa(args) + ')');
-      const store = { visible: true, children: [], __cls: name };
+      const store = { visible: true, children: [], __cls: name, __args: args };
       const p = auto(name, null, store);
       store.position = vec(name + '.position');
       store.rotation = vec(name + '.rotation');
