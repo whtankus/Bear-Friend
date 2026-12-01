@@ -12,7 +12,6 @@ export class Bunny {
     this.nextTarget = 0;
     this.tx = 4;
     this.tz = 9;
-    this.colliders = [];
     const body = factory.mat(0xfff7f2);
     this.group = new THREE.Group();
     scene.add(this.group);
@@ -28,10 +27,6 @@ export class Bunny {
     blob(g, factory.eye, .035, -.08, .55, .47);
     blob(g, factory.eye, .035, .08, .55, .47);
     blob(g, factory.cheek, .05, 0, .46, .5, 1, .7, .5);
-  }
-
-  setColliders(colliders) {
-    this.colliders = Array.isArray(colliders) ? colliders : [];
   }
 
   setColliders(colliders) {
