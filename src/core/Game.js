@@ -11,7 +11,7 @@ import { Petals } from '../world/Petals.js';
 import { LivingRoom } from '../world/LivingRoom.js';
 import { DayNightCycle } from '../world/DayNightCycle.js';
 import { BearFactory, applyBearColor } from '../characters/Bear.js';
-import { CompanionController } from '../characters/CompanionController.js';
+import { Bunny } from '../characters/Bunny.js';
 import { MemorySpark } from '../characters/MemorySpark.js';
 import { Player } from '../player/Player.js';
 import { PlayerInput } from '../player/PlayerInput.js';
@@ -78,9 +78,9 @@ export class Game {
     this.shared = createShared();
     this.bearFactory = new BearFactory(this.scene, this.shared);
     this.playerBear = this.bearFactory.makeBear(0xa1704a, 0xdcb78f, false, 0, 0x7e5236);
-    this.companionBear = this.bearFactory.makeBear(0xfff3e4, 0xf3e3d0, true, 1.7, 0xdcc9b4);
-    this.companion = new CompanionController(this.companionBear, this.terrain);
-    this.companion.reset();
+    // Keep the original white bunny companion; the extra white bear is removed.
+    this.bunny = new Bunny(this.scene, this.bearFactory, this.terrain, this.rng);
+    this.bunny.reset();
 
     this.petals = new Petals(this.scene, this.rng, this.terrain);
     this.room = new LivingRoom(this.scene, this.shared);
@@ -147,7 +147,7 @@ export class Game {
     this.petals.points.visible = mode === 'garden';
     this.scene.fog.density = mode === 'room' ? 0 : .009;
     P.resetTo(0, 5);
-    this.companion.reset();
+    this.bunny.reset();
     this.cameraRig.snapTo(P.x, P.y, P.z);
     this.hud.setModeLabel(mode);
     this.collectibles.scatterAll();
@@ -169,7 +169,7 @@ export class Game {
     if (this.multiplayer) this.multiplayer.update(dt, tm);
     const { ix, iy, iz } = this.player;
     const bx = terrain.boundX, bz = terrain.boundZ;
-    this.companion.update(dt, tm, ix, iz, P.face, bx, bz, this.emotes);
+    this.bunny.update(dt, ix, iz, bx, bz);
     this.petals.update(dt, tm, ix, iz);
     if (mode === 'room') this.room.animate(tm);
     this.collectibles.update(tm);
