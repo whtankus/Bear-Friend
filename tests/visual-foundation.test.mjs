@@ -5,10 +5,12 @@ import { poseBear } from '../src/characters/CharacterAnimation.js';
 import { GLBCharacterLoader } from '../src/characters/GLBCharacter.js';
 import { MeadowDetails } from '../src/world/MeadowDetails.js';
 import { WeatherSystem } from '../src/world/WeatherSystem.js';
+import { Terrain } from '../src/world/Terrain.js';
+import { Environment } from '../src/world/Environment.js';
 
 const previousDocument = globalThis.document;
 const context2d = {
-  fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+  fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, arc() {}, stroke() {},
   set fillStyle(value) {}, set strokeStyle(value) {}, set lineWidth(value) {},
 };
 globalThis.document = {
@@ -126,6 +128,29 @@ try {
   assert.equal(weather.drops.visible, true, 'rain is visible only in the meadow');
   weather.update(1 / 60, 2 / 60, 0, 0, 'room');
   assert.equal(weather.drops.visible, false, 'rain disappears when returning indoors');
+  // Build the real integrated meadow modules (including trees) with Three.js,
+  // without creating a WebGL renderer. This exercises InstancedMesh APIs used by
+  // the new rounded canopy/branch layers.
+  const integratedScene = new THREE.Scene();
+  const integratedTerrain = new Terrain(integratedScene);
+  let randomState = 7;
+  const worldRng = () => {
+    randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0;
+    return randomState / 4294967296;
+  };
+  const environment = new Environment(integratedScene, worldRng, integratedTerrain);
+  assert.equal(environment.treeData.length, 90, 'original tree count stays stable');
+  assert.equal(environment.branches.count, 270, 'three branch instances are built per existing tree');
+  assert.equal(environment.leaf3.count, 270, 'additional foliage clusters are instanced');
+  assert.equal(environment.leafCrown.count, 90, 'one rounded crown is built per existing tree');
+  assert.ok(environment.gardenObjects.includes(environment.weather.drops), 'weather is included in meadow visibility');
+  environment.setGardenVisible(false);
+  assert.equal(environment.branches.visible, false, 'tree detail hides when leaving the meadow');
+  assert.equal(environment.weather.drops.visible, false, 'rain hides when leaving the meadow');
+  environment.setGardenVisible(true);
+  environment.animate(1 / 60, 5, .4, 0, 0, 'garden');
+  assert.equal(environment.details.butterflies.length, 9, 'butterflies remain part of the integrated meadow');
+
 } finally {
   if (previousDocument === undefined) delete globalThis.document;
   else globalThis.document = previousDocument;
