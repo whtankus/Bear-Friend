@@ -22,6 +22,7 @@ import { SaveManager } from '../systems/SaveManager.js';
 import { QuestManager } from '../systems/QuestManager.js';
 import { CollectibleManager } from '../systems/CollectibleManager.js';
 import { Emotes } from '../interactions/Emotes.js';
+import { Chant } from '../interactions/Chant.js';
 import { Menus } from '../ui/Menus.js';
 import { HUD } from '../ui/HUD.js';
 import { applySettings } from '../ui/Settings.js';
@@ -108,6 +109,7 @@ export class Game {
     this.emotes = new Emotes(this);
     this.menus = new Menus(this);
     this.hud = new HUD(this);
+    this.chant = new Chant(this);
     this.collectibles = new CollectibleManager(this);
 
     // initial state
@@ -137,6 +139,7 @@ export class Game {
   setMode(mode) {
     const P = this.player.physics;
     this.terrain.mode = mode;
+    if (this.chant) this.chant.reset();
     this.environment.setGardenVisible(mode === 'garden');
     this.room.group.visible = mode === 'room';
     this.petals.points.visible = mode === 'garden';
@@ -169,6 +172,7 @@ export class Game {
     this.petals.update(dt, tm, ix, iz);
     if (mode === 'room') this.room.animate(tm);
     this.collectibles.update(tm);
+    this.chant.update(dt);
     if (mode === 'garden') this.dayNight.update(dt);
     const night = this.dayNight.night;
     this.environment.animate(dt, tm, night, ix, iz, mode);

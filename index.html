@@ -1,16 +1,35 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#dff0dc">
 <title>Bear-Friend</title>
-<link rel="icon" href="data:image/svg+xml,&lt;svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27&gt;&lt;text y=%27.9em%27 font-size=%2790%27&gt;🐻&lt;/text&gt;&lt;/svg&gt;">
-</head><body>
-<canvas id="c"></canvas>
+<style>
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#dff0dc;font-family:system-ui,sans-serif}
+#c{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;left:18px;top:18px;max-width:min(440px,calc(100vw - 36px));padding:14px 18px;border:1px solid #ffffffaa;border-radius:18px;color:#365344;background:#fff9e8df;box-shadow:0 8px 28px #27472b20;backdrop-filter:blur(12px);line-height:1.4}
+#hud b{display:block;margin-bottom:4px;font-size:20px;color:#294c3c}#hud small{display:block;margin-top:5px;font-size:11px}
+#top{position:fixed;top:18px;right:18px;display:flex;gap:8px}.chip{padding:10px 13px;border:1px solid #ffffffaa;border-radius:999px;color:#365344;background:#fff9e8df}
+#tools{position:fixed;right:18px;bottom:18px;display:flex;gap:8px}.ib,#jump,.pill{border:1px solid #ffffffb8;color:#365344;background:#fff9eefa;box-shadow:0 5px 18px #27472b20;cursor:pointer}
+.ib{width:46px;height:46px;border-radius:15px;font-size:19px}
+#stick{position:fixed;left:24px;bottom:28px;width:104px;height:104px;border:1px solid #ffffffb8;border-radius:50%;background:#fff9e88a;touch-action:none}
+#knob{position:absolute;left:30px;top:30px;width:42px;height:42px;border-radius:50%;background:#fffdf3;box-shadow:0 3px 12px #203b2d30}
+#jump{position:fixed;left:146px;bottom:48px;padding:13px 18px;border-radius:999px;font-weight:700}
+#sheet{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 32px));max-height:70vh;overflow:auto;padding:16px;border:1px solid white;border-radius:22px;color:#365344;background:#fff9eefa;box-shadow:0 18px 60px #203b2d38}
+#sh-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.pill{padding:8px 12px;border-radius:999px}
+#hint{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);color:#365344;font-size:11px;pointer-events:none}
+#err{position:fixed;inset:auto 12px 12px;z-index:20;color:#8b2424;white-space:pre-wrap}[hidden]{display:none!important}
+@media(max-width:650px){#hud{top:10px;left:10px;padding:10px 13px}#hud small{font-size:10px}#top{top:auto;right:10px;bottom:142px;flex-direction:column}#tools{right:10px;bottom:10px;gap:5px}.ib{width:40px;height:40px}#stick{left:14px;bottom:18px;width:88px;height:88px}#knob{left:25px;top:25px;width:38px;height:38px}#jump{left:112px;bottom:38px}#hint{display:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Bear-Friend 3D game scene"></canvas>
 <div id="err" role="alert"></div>
-<div id="hud"><b>Bear-Friend</b>Explore a cosy home and a living meadow.<small>WASD or arrows · Shift run · Space jump · 1–9 emotes · E tray · drag to look</small><small>Single-player prototype · progress is saved on this device.</small></div>
-<div id="stick"><div id="knob"></div></div>
-<button id="jump" type="button">Jump</button>
+<div id="hud"><b>🐻 Bear-Friend</b>Explore a cosy home and a living meadow.<small>WASD or arrows · Shift run · Space jump · 1–9 emotes · E tray · C call · drag to look</small><small>Single-player prototype · progress is saved on this device.</small></div>
 <div id="top"><div class="chip">🐻 <span id="pname">Honey</span></div><div class="chip">🌸 <b id="cp">0</b> · Lv <b id="lv">1</b></div></div>
-<div id="tools"><button class="ib" data-p="emotes" title="Emotes (E)">🎭</button><button class="ib" data-p="quests" title="Quests">📜<i id="qdot"></i></button><button class="ib" data-p="friends" title="Friends">👥<i id="fdot"></i></button><button class="ib" id="mode" type="button"></button><button class="ib" data-p="settings" title="Settings">⚙️</button></div>
+<div id="stick"><div id="knob"></div></div><button id="jump" type="button">Jump</button>
+<div id="tools"><button class="ib" data-p="emotes" title="Emotes (E)">🎭</button><button class="ib" data-p="chant" title="Call (C)">🗣️</button><button class="ib" data-p="quests" title="Quests">📜<i id="qdot"></i></button><button class="ib" data-p="friends" title="Friends">👥<i id="fdot"></i></button><button class="ib" id="mode" type="button"></button><button class="ib" data-p="settings" title="Settings">⚙️</button></div>
 <div id="tray" class="on"></div>
 <div id="sheet" hidden><div id="sh-h"><b id="sh-t"></b><button class="pill g" id="sh-x" type="button">✕</button></div><div id="sh-b"></div></div>
 <div id="hint">↻ Rotate to landscape for the best view</div>

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 export class MeadowLife {
   constructor(scene, terrain) {
     this.scene = scene; this.terrain = terrain; this.objects = [];
-    this.animals = []; this.insects = []; this.seed = 0x1a2b3c4d;
+    this.animals = []; this.insects = []; this.seed = 0x1a2b3c4d; this.callSignal = null;
     this._river(); this._animals(); this._insects();
   }
   random() { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0; return this.seed / 4294967296; }
@@ -22,12 +22,12 @@ export class MeadowLife {
     for(let i=0;i<path.length;i++){
       const p=path[i],a=path[Math.max(0,i-1)],b=path[Math.min(path.length-1,i+1)];
       const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)||1,nx=-dz/len,nz=dx/len;
-      const width=2.15+Math.sin(i*.19)*.22+Math.sin(i*.071)*.2;
+      const width=2.65+Math.sin(i*.19)*.26+Math.sin(i*.071)*.22;
       const y=this.terrain.height(p[0],p[1])+.2;
       for(const side of [-1,1]) {
         const x=p[0]+nx*width*side,z=p[1]+nz*width*side;
         vertices.push(x,y,z);
-        const sx=p[0]+nx*(width+1.05)*side,sz=p[1]+nz*(width+1.05)*side;
+        const sx=p[0]+nx*(width+1.35)*side,sz=p[1]+nz*(width+1.35)*side;
         shoreVertices.push(sx,this.terrain.height(sx,sz)+.11,sz);
       }
       if(i<path.length-1){const q=i*2;indices.push(q,q+1,q+2,q+1,q+3,q+2);shoreIndices.push(q,q+2,q+1,q+1,q+2,q+3);}
@@ -48,15 +48,72 @@ export class MeadowLife {
       glint.userData={baseX:point[0],baseZ:point[1],phase:i*.7};
       this.add(glint);this.riverGlints.push(glint);
     }
-    const bridge=new THREE.Group();bridge.name='river-wooden-bridge';
-    const wood=new THREE.MeshStandardMaterial({color:0x9b704d,roughness:.94});
-    const deck=new THREE.Mesh(new THREE.BoxGeometry(7.5,.3,3.1),wood);deck.position.set(2,this.terrain.height(2,-22)+.72,-22);deck.rotation.y=.36;deck.castShadow=deck.receiveShadow=true;bridge.add(deck);
-    for(const side of [-1,1]) {
-      for(let i=0;i<6;i++){const post=new THREE.Mesh(new THREE.BoxGeometry(.14,.78,.14),wood);post.position.set(2+Math.cos(.36)*side*1.35,.98+this.terrain.height(2,-22),-22+Math.sin(.36)*side*1.35+(i-2.5)*1.25);post.castShadow=true;bridge.add(post);}
-      const rail=new THREE.Mesh(new THREE.BoxGeometry(7.5,.13,.13),wood);rail.position.set(2,.98+this.terrain.height(2,-22),-22+side*1.35);rail.rotation.y=.36;bridge.add(rail);
+    const bridge = new THREE.Group();
+    bridge.name = 'river-wooden-bridge';
+    const wood = new THREE.MeshStandardMaterial({ color: 0x8b6041, roughness: .9 });
+    const edgeWood = new THREE.MeshStandardMaterial({ color: 0x62432f, roughness: .96 });
+    const stone = new THREE.MeshStandardMaterial({ color: 0x858b80, roughness: 1 });
+    const bridgeGround = this.terrain.height(2, -22);
+    bridge.position.set(2, bridgeGround + .72, -22);
+    // The long axis now crosses the river instead of running along its bank.
+    bridge.rotation.y = 1.48;
+
+    const addBridgePart = (geometry, material, x, y, z, rx = 0, ry = 0, rz = 0) => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(x, y, z);
+      mesh.rotation.set(rx, ry, rz);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      bridge.add(mesh);
+      return mesh;
+    };
+
+    // A gently crowned deck made from individual, visibly separated timber planks.
+    for (let i = 0; i < 15; i++) {
+      const x = -4.55 + i * .65;
+      const arch = .12 + (1 - Math.pow(x / 4.8, 2)) * .28;
+      const plank = addBridgePart(new THREE.BoxGeometry(.61, .2, 4.55),
+        i % 3 === 0 ? edgeWood : wood, x, arch, 0);
+      plank.name = 'bridge-deck-plank';
     }
+
+    // Deep cross-beams and diagonal braces make the bridge feel supported.
+    for (const x of [-3.5, -1.2, 1.2, 3.5]) {
+      addBridgePart(new THREE.BoxGeometry(.24, .34, 4.85), edgeWood, x, -.12, 0);
+    }
+    for (const side of [-1, 1]) {
+      for (const x of [-4.15, -2.75, -1.35, .05, 1.45, 2.85, 4.15]) {
+        const arch = .12 + (1 - Math.pow(x / 4.8, 2)) * .28;
+        const post = addBridgePart(new THREE.BoxGeometry(.19, 1.18, .19),
+          edgeWood, x, arch + .62, side * 2.02);
+        post.name = 'bridge-railing-post';
+        addBridgePart(new THREE.BoxGeometry(.25, .12, .25), wood, x, arch + 1.25, side * 2.02);
+      }
+      // Two continuous rails on each side, with a darker lower guard rail.
+      addBridgePart(new THREE.BoxGeometry(9.35, .17, .2), wood, 0, 1.54, side * 2.02);
+      addBridgePart(new THREE.BoxGeometry(9.1, .12, .16), edgeWood, 0, .72, side * 2.02);
+    }
+
+    // Stone abutments and end aprons anchor the bridge into both river banks.
+    for (const x of [-4.55, 4.55]) {
+      addBridgePart(new THREE.BoxGeometry(.82, 1.25, 5.15), stone, x, -.55, 0);
+      addBridgePart(new THREE.BoxGeometry(1.15, .22, 4.9), edgeWood, x, .12, 0);
+    }
+    const lanternMaterial = new THREE.MeshBasicMaterial({ color: 0xffd99b });
+    for (const x of [-4.15, 4.15]) {
+      for (const side of [-1, 1]) {
+        const lantern = addBridgePart(new THREE.BoxGeometry(.16, .2, .16), lanternMaterial, x, 1.48, side * 2.02);
+        lantern.name = 'bridge-warm-lantern';
+      }
+    }
+    bridge.traverse((part) => { if (part.isMesh) part.receiveShadow = true; });
     this.add(bridge);
   }
+  // Wildlife hears the player's musical call and briefly turns toward its source.
+  call(x, z) {
+    this.callSignal = { x, z, ttl: 3.4 };
+  }
+
   _animal(kind,x,z,color,variant=0) {
     const root=new THREE.Group();root.name='meadow-npc-'+kind;
     const fur=new THREE.MeshStandardMaterial({color,roughness:.94});
@@ -171,20 +228,27 @@ export class MeadowLife {
     }
   }
   update(dt,time,ix,iz,mode) {
-    const visible=mode==='garden';this.objects.forEach(object=>object.visible=visible);if(!visible)return;this.riverGlints.forEach((glint)=>{const p=glint.userData.phase;glint.position.x=glint.userData.baseX+Math.sin(time*.35+p)*.16;glint.material.opacity=.12+.2*(.5+.5*Math.sin(time*1.4+p));});
+    const visible=mode==='garden';this.objects.forEach(object=>object.visible=visible);if(!visible)return;
+    if (this.callSignal) { this.callSignal.ttl -= dt; if (this.callSignal.ttl <= 0) this.callSignal = null; }
+    this.riverGlints.forEach((glint)=>{const p=glint.userData.phase;glint.position.x=glint.userData.baseX+Math.sin(time*.35+p)*.16;glint.material.opacity=.12+.2*(.5+.5*Math.sin(time*1.4+p));});
     this.animals.forEach(group=>{
       const u=group.userData,p=u.phase,kind=u.kind;
       const dx=ix-group.position.x,dz=iz-group.position.z,playerDistance=Math.hypot(dx,dz);
       const startled=playerDistance<(kind==='duck'?2.8:4.2);
       const fleeAngle=Math.atan2(-dx,-dz);
+      const signal=this.callSignal;
+      const callDx=signal?signal.x-group.position.x:0, callDz=signal?signal.z-group.position.z:0;
+      const callDistance=signal?Math.hypot(callDx,callDz):Infinity;
+      const responding=!startled&&!!signal&&callDistance<24;
+      const callAngle=responding?Math.atan2(callDx,callDz):0;
       const wanderAngle=u.seed+Math.sin(time*.13+p)*.9+Math.cos(time*.071+p)*.55;
-      const desiredAngle=startled?fleeAngle:wanderAngle;
-      const targetSpeed=startled?(kind==='deer'?4.2:kind==='fox'?3.4:1.7):(kind==='duck'?.22:.55+Math.sin(time*.3+p)*.16);
+      const desiredAngle=startled?fleeAngle:responding?callAngle:wanderAngle;
+      const targetSpeed=startled?(kind==='deer'?4.2:kind==='fox'?3.4:1.7):(responding?(kind==='duck'?.48:1.05):(kind==='duck'?.22:.55+Math.sin(time*.3+p)*.16));
       const turn= Math.atan2(Math.sin(desiredAngle-group.rotation.y),Math.cos(desiredAngle-group.rotation.y));
       group.rotation.y+=turn*Math.min(1,dt*(startled?5:1.4));
       u.speed+=(targetSpeed-u.speed)*(1-Math.exp(-dt*(startled?5:2)));
       const roam=Math.hypot(group.position.x-u.baseX,group.position.z-u.baseZ);
-      if(!startled&&roam>u.roamRadius){u.seed=Math.atan2(u.baseX-group.position.x,u.baseZ-group.position.z);}
+      if(!startled&&!responding&&roam>u.roamRadius){u.seed=Math.atan2(u.baseX-group.position.x,u.baseZ-group.position.z);}
       const stride=u.speed*dt;
       group.position.x+=Math.sin(group.rotation.y)*stride;
       group.position.z+=Math.cos(group.rotation.y)*stride;
@@ -201,7 +265,7 @@ export class MeadowLife {
       u.eyes.forEach(eye=>{eye.scale.y=(kind==='duck'?.035:kind==='deer'?.055:.05)*(1-.88*blink);});
       if(u.head){
         const grazing=!startled&&kind!=='duck'&&Math.sin(time*.22+p)>.76;
-        const alert=startled?-.12:0;
+        const alert=startled?-.12:responding?-.2:0;
         const nod=kind==='duck'?Math.sin(time*2.1+p)*.055:Math.sin(time*1.1+p)*.035;
         u.head.rotation.x+=( (grazing?.42:alert+nod)-u.head.rotation.x )*Math.min(1,dt*2.2);
         u.head.rotation.z=Math.sin(time*.8+p)*.025;
