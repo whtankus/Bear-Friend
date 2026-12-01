@@ -55,10 +55,10 @@ export class HUD {
     this.lv.textContent = g.quests.level;
     this.pname.textContent = profile?.display_name || profile?.username || Q.name;
     const streak = document.getElementById('streak-count');
-    const blooms = document.getElementById('bloom-count');
+    const flowers = document.getElementById('flower-count');
     const hearts = document.getElementById('heart-count');
     if (streak) streak.textContent = String(Math.max(0, Number(profile?.login_streak) || 0));
-    if (blooms) blooms.textContent = String(Math.max(0, Number(profile?.bloom_count) || 0));
+    if (flowers) flowers.textContent = String(Math.max(0, Number(profile?.garden_flower_count) || 0));
     if (hearts) hearts.textContent = Number(profile?.heart_count || 0).toLocaleString();
     this.qdot.style.display = g.quests.hasClaimable() ? 'block' : 'none';
     this.fdot.style.display = Q.rq.length ? 'block' : 'none';
