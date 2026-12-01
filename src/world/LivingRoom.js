@@ -99,6 +99,8 @@ export class LivingRoom {
       box(.12,2.65,.12,0xf4e5ce,x+1.85,4.35,10.7);
       box(3.75,.12,.12,0xf4e5ce,x,4.35,10.7);
       box(.12,2.65,.12,0xf4e5ce,x,4.35,10.7);
+      box(3.75,.12,.12,0xf4e5ce,x,5.72,10.7);
+      box(3.75,.12,.12,0xf4e5ce,x,2.98,10.7);
     }
     // The previous character portraits are replaced by the real forest view.
 
