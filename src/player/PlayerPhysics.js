@@ -109,7 +109,7 @@ export class PlayerPhysics {
 
     const terrainY = terrain.height(this.x, this.z);
     const surface = this._surfaceAt(this.x, this.z, platforms, terrainY);
-    const raisedSurface = surface.y > terrainY + .04;
+    const raisedSurface = surface.platform !== null;
     const crossedTop = raisedSurface && this.vy <= 0
       && previousY >= surface.y - .22 && this.y <= surface.y + .12;
     const steppedOnto = raisedSurface && wasGrounded && previousY >= terrainY - .12
