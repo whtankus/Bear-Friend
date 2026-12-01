@@ -81,6 +81,7 @@ export class Game {
     // Keep the original white bunny companion; the extra white bear is removed.
     this.bunny = new Bunny(this.scene, this.bearFactory, this.terrain, this.rng);
     this.bunny.reset();
+    this.bunny.setColliders(this.terrain.mode === 'room' ? this.room.colliders : this.environment.colliders);
 
     this.petals = new Petals(this.scene, this.rng, this.terrain);
     this.room = new LivingRoom(this.scene, this.shared);
