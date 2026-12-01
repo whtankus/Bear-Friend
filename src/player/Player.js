@@ -19,7 +19,7 @@ export class Player {
     const g = this.game;
     this.physics.snapshot();
     g.input.read(this._axes);
-    this.physics.step(dt, this._axes, g.cameraRig.yaw, g.room.colliders);
+    this.physics.step(dt, this._axes, g.cameraRig.yaw, g.terrain.mode === 'room' ? g.room.colliders : g.environment.colliders);
   }
 
   update(dt, alpha, tm) {

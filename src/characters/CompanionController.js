@@ -57,6 +57,6 @@ export class CompanionController {
       grounded: true,
       run: this.speed > 6.2,
     });
-    if (this._walkBlend < 0.12) emotes.applyDelayed(this.bear);
+    if (emotes.id) emotes.applyDelayed(this.bear);
   }
 }

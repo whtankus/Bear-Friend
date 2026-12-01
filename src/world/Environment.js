@@ -28,6 +28,7 @@ export class Environment {
     this._dummy = new THREE.Object3D();
     this._color = new THREE.Color();
 
+    this.colliders = [];
     this._buildTrees();
     this._buildTreeDetails();
     this._buildFlowers();
@@ -38,6 +39,7 @@ export class Environment {
     this._buildFireflies();
     this.details = new MeadowDetails(scene, terrain);
     this.weather = new WeatherSystem(scene, terrain);
+    this.colliders.push(...this.details.colliders);
 
     this.gardenObjects = [terrain.mesh, this.trunk, this.branches, this.leaf1, this.leaf2, this.leaf3, this.leafCrown, this.flowers,
       ...this.clouds, this.grass, this.water, this.stars, this.fireflies, ...this.details.objects, this.weather.drops];
@@ -49,7 +51,7 @@ export class Environment {
     this.treeData = [];
     this.trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.22, .32, 1.6, 6),
       new THREE.MeshStandardMaterial({ color: 0xb98a68, roughness: 1 }), N);
-    const leafGeo = new THREE.ConeGeometry(1.5, 2.6, 7);
+    const leafGeo = new THREE.SphereGeometry(1, 10, 8);
     const leafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, flatShading: true });
     addSway(leafMat, this.timeUniform, .035, '.9', 1.4);
     this.leaf1 = new THREE.InstancedMesh(leafGeo, leafMat, N);
@@ -62,9 +64,10 @@ export class Environment {
       dum.rotation.set(0, r, 0);
       dum.scale.setScalar(s);
       dum.position.set(x, y + .8 * s, z); dum.updateMatrix(); this.trunk.setMatrixAt(i, dum.matrix);
-      dum.position.set(x, y + 2.5 * s, z); dum.updateMatrix(); this.leaf1.setMatrixAt(i, dum.matrix);
-      dum.scale.setScalar(s * .72);
-      dum.position.set(x, y + 3.7 * s, z); dum.updateMatrix(); this.leaf2.setMatrixAt(i, dum.matrix);
+      dum.scale.set(s * 1.02, s * 1.18, s * .98);
+      dum.position.set(x, y + 2.65 * s, z); dum.updateMatrix(); this.leaf1.setMatrixAt(i, dum.matrix);
+      dum.scale.set(s * .76, s * .88, s * .74);
+      dum.position.set(x, y + 3.55 * s, z); dum.updateMatrix(); this.leaf2.setMatrixAt(i, dum.matrix);
       if (rng() < .28) c.setHSL(.94 + rng() * .04, .6, .8);
       else c.setHSL(.3 + rng() * .08, .36, .5 + rng() * .1);
       this.leaf1.setColorAt(i, c);
@@ -72,6 +75,7 @@ export class Environment {
       // Record the already-generated transform without drawing from the shared
       // RNG; new branches/canopies must not reshuffle later meadow systems.
       this.treeData.push({ x, z, y, scale: s, rotation: r });
+      this.colliders.push({ x, z, r: .72 * s });
     }
     [this.trunk, this.leaf1, this.leaf2].forEach((m) => { m.castShadow = true; scene.add(m); });
   }
