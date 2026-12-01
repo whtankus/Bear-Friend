@@ -136,8 +136,8 @@ try {
   };
   const environment = new Environment(integratedScene, worldRng, integratedTerrain);
   assert.equal(environment.treeData.length, 90, 'original tree count stays stable');
-  assert.equal(environment.branches.count, 270, 'three branch instances are built per existing tree');
-  assert.equal(environment.leaf3.count, 270, 'additional foliage clusters are instanced');
+  assert.equal(environment.branches.count, 360, 'four branch slots are reserved per existing tree for varied branch layouts');
+  assert.equal(environment.leaf3.count, 360, 'additional foliage cluster slots are instanced for varied tree canopies');
   assert.equal(environment.leafCrown.count, 90, 'one rounded crown is built per existing tree');
   assert.ok(environment.gardenObjects.includes(environment.weather.drops), 'weather is included in meadow visibility');
   environment.setGardenVisible(false);
