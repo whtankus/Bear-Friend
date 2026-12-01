@@ -58,12 +58,12 @@ export function sanitizeSave(raw) {
 export class SaveManager {
   constructor({ account = null } = {}) {
     this.account = account;
-    this._cloudRevision = Math.max(0, Number(account?.cloudSave?.revision) || 0);
+    this._cloudRevision = Math.max(0, Number(account?.profile?.cloudSave?.revision) || 0);
     this._cloudTimer = null;
     this._writeQueue = Promise.resolve();
     let raw = null;
     try { raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch (err) { /* corrupt or blocked */ }
-    this.data = sanitizeSave(account?.cloudSave?.save_data || raw);
+    this.data = sanitizeSave(account?.profile?.cloudSave?.save_data || raw);
   }
   save() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data)); } catch (err) { /* quota or blocked */ }
