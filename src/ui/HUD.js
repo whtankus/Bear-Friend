@@ -24,6 +24,7 @@ export class HUD {
       const k = b.dataset.p;
       if (k === 'emotes') game.emotes.toggleTray();
       else if (k === 'chant') game.chant.call();
+      else if (k === 'multiplayer') game.multiplayer?.toggle();
       else game.menus.current === k ? game.menus.close() : game.menus.open(k);
     });
     disposer.on(window, 'keydown', (e) => {

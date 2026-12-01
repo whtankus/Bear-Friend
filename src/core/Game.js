@@ -18,6 +18,7 @@ import { PlayerInput } from '../player/PlayerInput.js';
 import { CameraController } from '../camera/CameraController.js';
 import { AudioManager } from '../systems/AudioManager.js';
 import { SaveManager } from '../systems/SaveManager.js';
+import { MultiplayerManager } from '../systems/MultiplayerManager.js';
 import { QuestManager } from '../systems/QuestManager.js';
 import { CollectibleManager } from '../systems/CollectibleManager.js';
 import { Emotes } from '../interactions/Emotes.js';
@@ -103,7 +104,9 @@ export class Game {
 
     // systems and UI
     this.audio = new AudioManager({ disposer: this.disposer, rng: this.rng });
-    this.save = new SaveManager();
+    this.save = new SaveManager({ account: this.account });
+    this.multiplayer = this.account?.client ? new MultiplayerManager(this, this.account) : null;
+    this.disposer.on(window, 'pagehide', () => { void this.save.flush(); });
     this.quests = new QuestManager(this);
     this.emotes = new Emotes(this);
     this.menus = new Menus(this);
@@ -163,6 +166,7 @@ export class Game {
   _frame(dt, alpha, tm) {
     const terrain = this.terrain, P = this.player.physics, mode = terrain.mode;
     this.player.update(dt, alpha, tm);
+    if (this.multiplayer) this.multiplayer.update(dt, tm);
     const { ix, iy, iz } = this.player;
     const bx = terrain.boundX, bz = terrain.boundZ;
     this.companion.update(dt, tm, ix, iz, P.face, bx, bz, this.emotes);
@@ -188,6 +192,8 @@ export class Game {
     if (this._disposed) return;
     this._disposed = true;
     if (this.loop) this.loop.dispose();
+    if (this.save) void this.save.flush();
+    if (this.multiplayer) this.multiplayer.dispose();
     this.disposer.dispose();
     if (this.scene) {
       this.scene.traverse((obj) => {
