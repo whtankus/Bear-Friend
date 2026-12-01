@@ -1,17 +1,82 @@
 import { clamp } from '../core/util.js';
 
-// Procedural locomotion pose for a bear rig. `tm` is game time (idle breathing).
-export function poseBear(b, dt, sp, air, sq, vy, tm) {
-  b.ph += dt * (2.5 + sp * 1.15);
-  const k = clamp(sp / 5, 0, 1), sw = Math.sin(b.ph) * k * .9;
-  const idle = Math.sin(tm * 2 + b.ph0) * .012 * (1 - clamp(sp / 2, 0, 1));
-  b.legL.rotation.x = air ? -.5 : sw;
-  b.legR.rotation.x = air ? .4 : -sw;
-  b.armL.rotation.x = air ? -2.4 : -sw * .9;
-  b.armR.rotation.x = air ? -2.4 : sw * .9;
-  b.body.position.y = air ? 0 : Math.abs(Math.sin(b.ph)) * .09 * k;
-  b.body.scale.set(1 + sq * .5 + idle, 1 - sq + (air && vy > 0 ? .06 : 0) - idle, 1 + sq * .5 + idle);
-  b.head.rotation.x = air ? -.15 : Math.sin(b.ph * 2) * .03 * k;
+// Procedural animation state selection and pose blending for the legacy bear rig.
+// The same contract can later be driven by GLB AnimationMixer clips while the
+// player physics controller remains authoritative.
+export function poseBear(b, dt, sp, air, sq, vy, tm, options = {}) {
+  const grounded = options.grounded !== undefined ? options.grounded : !air;
+  const running = options.run !== undefined ? options.run : sp > 6.2;
+  const landing = clamp(options.landing || 0, 0, 1);
+  const moving = sp > .2;
+
+  let state = 'idle';
+  if (!grounded) state = vy > .55 ? 'jump' : 'fall';
+  else if (landing > .02) state = 'land';
+  else if (moving) state = running ? 'run' : 'walk';
+  b.animationState = state;
+
+  const gaitRate = state === 'run' ? 12.5 : state === 'walk' ? 8.2 : state === 'idle' ? 2.3 : 5.5;
+  b.ph += dt * gaitRate;
+  const gaitAmount = state === 'run' ? clamp(sp / 7.5, 0, 1) : state === 'walk' ? clamp(sp / 4.8, 0, 1) : 0;
+  const swing = Math.sin(b.ph) * gaitAmount;
+  const idleBreath = Math.sin(tm * 2.1 + b.ph0) * .012;
+
+  // Target poses are blended toward the current pose each frame, avoiding
+  // abrupt arm/leg changes when the player starts, stops or leaves the ground.
+  let armLX = -swing * .85, armRX = swing * .85;
+  let armLZ = 0, armRZ = 0;
+  let legLX = swing * (state === 'run' ? 1.05 : .72);
+  let legRX = -legLX;
+  let bodyY = Math.abs(Math.sin(b.ph)) * .055 * gaitAmount;
+  let bodyLean = state === 'run' ? -.12 : state === 'walk' ? -.035 : 0;
+  let headX = Math.sin(b.ph * 2) * .025 * gaitAmount;
+  let headZ = Math.sin(tm * .7 + b.ph0) * .018;
+
+  if (state === 'idle') {
+    armLX = -.035 + Math.sin(tm * 1.4 + b.ph0) * .025;
+    armRX = armLX;
+    bodyY = idleBreath;
+  } else if (state === 'jump') {
+    armLX = -2.35; armRX = -2.35;
+    armLZ = .12; armRZ = -.12;
+    legLX = -.48; legRX = -.48;
+    bodyY += .025;
+    headX = -.12;
+  } else if (state === 'fall') {
+    armLX = -1.55; armRX = -1.55;
+    armLZ = .28; armRZ = -.28;
+    legLX = .35; legRX = .35;
+    headX = .12;
+  } else if (state === 'land') {
+    const impact = landing;
+    armLX = -.65 * impact; armRX = -.65 * impact;
+    legLX = .32 * impact; legRX = .32 * impact;
+    bodyY = -.12 * impact;
+    bodyLean = .06 * impact;
+    headX = .12 * impact;
+  }
+
+  const smooth = 1 - Math.exp(-18 * Math.max(0, dt));
+  const approach = (obj, key, target) => { obj[key] += (target - obj[key]) * smooth; };
+  approach(b.armL.rotation, 'x', armLX);
+  approach(b.armR.rotation, 'x', armRX);
+  approach(b.armL.rotation, 'z', armLZ);
+  approach(b.armR.rotation, 'z', armRZ);
+  approach(b.legL.rotation, 'x', legLX);
+  approach(b.legR.rotation, 'x', legRX);
+  approach(b.body.rotation, 'x', bodyLean);
+  approach(b.body.rotation, 'z', state === 'run' ? Math.sin(b.ph * .5) * .035 : 0);
+  approach(b.head.rotation, 'x', headX);
+  approach(b.head.rotation, 'z', headZ);
+
+  const squash = clamp(sq, 0, .35);
+  const targetScaleX = 1 + squash * .42 + (state === 'run' ? .015 : 0);
+  const targetScaleY = 1 - squash + bodyY * .12;
+  const targetScaleZ = 1 + squash * .42;
+  approach(b.body.scale, 'x', targetScaleX);
+  approach(b.body.scale, 'y', targetScaleY);
+  approach(b.body.scale, 'z', targetScaleZ);
+  approach(b.body.position, 'y', bodyY);
 }
 
 // Layer an emote on top of the locomotion pose (called after poseBear).
