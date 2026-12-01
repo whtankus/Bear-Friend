@@ -6,6 +6,7 @@ import { createShared } from './shared.js';
 import { Terrain } from '../world/Terrain.js';
 import { createLighting } from '../world/Lighting.js';
 import { Environment } from '../world/Environment.js';
+import { MeadowLife } from '../world/MeadowLife.js';
 import { Petals } from '../world/Petals.js';
 import { LivingRoom } from '../world/LivingRoom.js';
 import { DayNightCycle } from '../world/DayNightCycle.js';
@@ -67,6 +68,8 @@ export class Game {
     // world
     this.terrain = new Terrain(this.scene);
     this.environment = new Environment(this.scene, this.rng, this.terrain);
+    this.meadowLife = new MeadowLife(this.scene, this.terrain);
+    this.environment.gardenObjects.push(...this.meadowLife.objects);
 
     // characters
     this.shared = createShared();
@@ -168,6 +171,7 @@ export class Game {
     if (mode === 'garden') this.dayNight.update(dt);
     const night = this.dayNight.night;
     this.environment.animate(dt, tm, night, ix, iz, mode);
+    this.meadowLife.update(dt, tm, ix, iz, mode);
     this.environment.updateFireflies(dt, tm, ix, iz, mode, night);
     this.spark.update(dt, tm, ix, iy, iz, P.face, this.collectibles.items, night);
     this.cameraRig.update(dt, ix, iy, iz);
