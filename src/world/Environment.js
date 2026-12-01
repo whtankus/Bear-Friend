@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MeadowDetails } from './MeadowDetails.js';
+import { WeatherSystem } from './WeatherSystem.js';
 
 // Wind sway injected into an instanced material's vertex shader. `timeUniform`
 // is shared so one assignment per frame animates every swaying mesh.
@@ -35,9 +36,10 @@ export class Environment {
     this._buildStars();
     this._buildFireflies();
     this.details = new MeadowDetails(scene, terrain);
+    this.weather = new WeatherSystem(scene, terrain);
 
     this.gardenObjects = [terrain.mesh, this.trunk, this.leaf1, this.leaf2, this.flowers,
-      ...this.clouds, this.grass, this.water, this.stars, this.fireflies, ...this.details.objects];
+      ...this.clouds, this.grass, this.water, this.stars, this.fireflies, ...this.details.objects, this.weather.drops];
   }
 
   _buildTrees() {
@@ -185,8 +187,9 @@ export class Environment {
     this.gardenObjects.forEach((o) => { o.visible = visible; });
   }
 
-  animate(dt, tm, night) {
+  animate(dt, tm, night, ix = 0, iz = 0, mode = this.terrain.mode) {
     this.details.update(dt, tm);
+    this.weather.update(dt, tm, ix, iz, mode);
     this.timeUniform.value = tm;
     this.waterTexture.offset.x += dt * .02;
     this.waterTexture.offset.y += dt * .012;
