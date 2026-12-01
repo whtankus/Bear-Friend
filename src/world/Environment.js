@@ -209,8 +209,10 @@ export class Environment {
     canvas.width = canvas.height = 128;
     {
       const x = canvas.getContext('2d');
-      x.fillStyle = '#8fd0ec';
+      x.fillStyle = '#5eb5d0';
       x.fillRect(0, 0, 128, 128);
+      x.fillStyle = 'rgba(221,250,255,.18)';
+      for (let row=0; row<8; row++) x.fillRect(0,row*18,128,2);
       x.strokeStyle = 'rgba(255,255,255,.55)';
       x.lineWidth = 2;
       for (let i = 0; i < 10; i++) {
