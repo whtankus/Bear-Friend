@@ -6,6 +6,8 @@ import { Game } from './core/Game.js';
 
 function showFatalError(err, message) {
   console.error(err);
+  const loading = document.getElementById('loading-screen');
+  if (loading) loading.classList.add('is-ready');
   const el = document.getElementById('err');
   if (!el) return;
   el.textContent = message || 'Bear-Friend could not start. Your browser may not support WebGL; try another browser or reload.';
@@ -16,6 +18,11 @@ let game = null;
 try {
   game = new Game({ onFatalError: showFatalError });
   game.start();
+  // Reveal the scene only after the first animation frame has rendered.
+  requestAnimationFrame(() => {
+    const loading = document.getElementById('loading-screen');
+    if (loading) loading.classList.add('is-ready');
+  });
 } catch (err) {
   showFatalError(err);
 }
