@@ -15,6 +15,11 @@ assert.ok(life.animals.find(a => a.userData.kind === 'fox').userData.tail.childr
 assert.equal(life.insects.length, 38, 'ambient insects are created');
 assert.ok(life.objects.some(o => o.name === 'meadow-river'), 'river mesh exists');
 assert.ok(life.objects.some(o => o.name === 'river-wooden-bridge'), 'bridge exists');
+const bridge = life.objects.find(o => o.name === 'river-wooden-bridge');
+assert.ok(bridge.children.filter(o => o.name === 'bridge-deck-plank').length >= 14, 'bridge has a wide detailed plank deck');
+assert.ok(bridge.children.filter(o => o.name === 'bridge-railing-post').length >= 12, 'bridge has substantial safety railings');
+life.call(0, 0);
+assert.ok(life.callSignal && life.callSignal.ttl > 0, 'musical calls create a temporary wildlife response signal');
 life.update(1/60, 2, 0, 0, 'garden');
 assert.ok(life.animals.every(a => Number.isFinite(a.position.y)), 'NPC positions remain finite');
 const deer = life.animals.find(a => a.userData.kind === 'deer');
