@@ -49,10 +49,16 @@ export class HUD {
   }
 
   refresh() {
-    const g = this.game, Q = g.save.data;
+    const g = this.game, Q = g.save.data, profile = g.account?.profile;
     this.cp.textContent = Q.cp;
     this.lv.textContent = g.quests.level;
-    this.pname.textContent = Q.name;
+    this.pname.textContent = profile?.display_name || profile?.username || Q.name;
+    const streak = document.getElementById('streak-count');
+    const hearts = document.getElementById('heart-count');
+    const garden = document.getElementById('garden-count');
+    if (streak) streak.textContent = String(Math.max(0, Number(profile?.login_streak) || 0));
+    if (hearts) hearts.textContent = Number(profile?.heart_count || 0).toLocaleString();
+    if (garden) garden.textContent = String(Math.max(0, Number(profile?.garden_item_count) || 0));
     this.qdot.style.display = g.quests.hasClaimable() ? 'block' : 'none';
     this.fdot.style.display = Q.rq.length ? 'block' : 'none';
   }
