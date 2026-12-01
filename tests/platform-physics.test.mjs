@@ -45,6 +45,25 @@ for (let i = 0; i < 30 && !bridgePhysics.ground; i++) {
 assert.equal(bridgePhysics.ground, true, 'falling player lands on the bridge');
 assert.equal(bridgePhysics.y, 1.2, 'bridge collision uses the visible deck top');
 
+// A rotated bridge platform only catches the bear over its deck and follows
+// the crown of the physical bridge surface.
+const { MeadowLife } = await import('../src/world/MeadowLife.js');
+const bridgeLife = new MeadowLife({ add() {} }, terrain);
+const riverBridge = bridgeLife.platforms[0];
+assert.ok(riverBridge.heightAt(2, -22) > riverBridge.heightAt(2, -26), 'river bridge collision follows the crowned deck');
+assert.equal(riverBridge.contains(2, -22), true, 'river bridge center is walkable');
+assert.equal(riverBridge.contains(8, -22), false, 'water beside the river bridge remains unsupported');
+const riverBridgePhysics = new PlayerPhysics(terrain);
+riverBridgePhysics.resetTo(2, -22);
+riverBridgePhysics.y = 2;
+riverBridgePhysics.vy = -4;
+riverBridgePhysics.ground = false;
+for (let i = 0; i < 30 && !riverBridgePhysics.ground; i++) {
+  riverBridgePhysics.step(1 / 60, neutral, 0, [], bridgeLife.platforms);
+}
+assert.equal(riverBridgePhysics.ground, true, 'falling onto the rotated river bridge lands on its deck');
+assert.ok(Math.abs(riverBridgePhysics.y - riverBridge.heightAt(2, -22)) < .001, 'river bridge landing matches the crowned deck');
+
 // A sloped approach should smoothly raise a grounded player.
 const rampPhysics = new PlayerPhysics(terrain);
 rampPhysics.resetTo(0, 0);

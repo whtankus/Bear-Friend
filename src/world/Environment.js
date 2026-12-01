@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createOrganicPondGeometry } from './WaterGeometry.js';
 import { MeadowDetails } from './MeadowDetails.js';
 import { WeatherSystem } from './WeatherSystem.js';
 
@@ -223,10 +224,8 @@ export class Environment {
     this.waterTexture = new THREE.CanvasTexture(canvas);
     this.waterTexture.wrapS = this.waterTexture.wrapT = THREE.RepeatWrapping;
     this.waterTexture.repeat.set(5, 5);
-    this.water = new THREE.Mesh(new THREE.CircleGeometry(9.5, 72),
+    this.water = new THREE.Mesh(createOrganicPondGeometry(10.64, 7.79),
       new THREE.MeshStandardMaterial({ map: this.waterTexture, color: 0xb4e9f3, transparent: true, opacity: .92, roughness: .12, metalness: .08 }));
-    this.water.rotation.x = -Math.PI / 2;
-    this.water.scale.set(1.12,.82,1);
     this.water.position.set(24, terrain.height(24, -18) + 1.4, -18);
     this.water.name = 'forest-pond-water';
     scene.add(this.water);

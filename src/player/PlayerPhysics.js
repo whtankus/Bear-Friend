@@ -83,12 +83,14 @@ export class PlayerPhysics {
   _surfaceAt(x, z, platforms, terrainY) {
     let best = { y: terrainY, platform: null };
     for (const platform of platforms || []) {
-      if (platform.shape === 'circle') {
+      if (typeof platform.contains === 'function' && !platform.contains(x, z)) {
+        continue;
+      } else if (platform.shape === 'circle') {
         if (Math.hypot(x - platform.x, z - platform.z) > platform.radius) continue;
       } else if (x < platform.minX || x > platform.maxX || z < platform.minZ || z > platform.maxZ) {
         continue;
       }
-      const y = platform.topY
+      const y = typeof platform.heightAt === 'function' ? platform.heightAt(x, z) : platform.topY
         + (x - (platform.minX ?? x)) * (platform.slopeX || 0)
         + (z - (platform.minZ ?? z)) * (platform.slopeZ || 0);
       if (Number.isFinite(y) && y > best.y) best = { y, platform };

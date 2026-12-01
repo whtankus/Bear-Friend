@@ -58,7 +58,7 @@ The production website is generated in `dist/`.
 ## Current scope and limitations
 
 - Player movement uses a custom deterministic controller, not a full rigid-body engine. Obstacle collision is still an approximate circular XZ solution; walkable platforms use explicit top-surface definitions.
-- The meadow has explicit walkable definitions for the pond bridge, bridge ramps, six stepping stones and three wooden blocks. These are regression-tested, but manual in-browser traversal QA is still required.
+- The meadow has explicit walkable definitions for the house porch, pond bridge and its ramps, plus the crowned river bridge. Old stepping stones and wooden blocks that cluttered the house approach have been removed. Manual in-browser traversal QA is still required.
 - The Friends side-sheet currently contains a hardcoded preview directory and local-only request state. It is not a real user discovery or friend-request service.
 - Authenticated users can create and join private multiplayer rooms using the existing Supabase room RPCs, Realtime presence/broadcast and persisted room chat. This is an experimental room system, not a finished friends/social layer. Real two-account browser testing and reconnect testing remain required.
 - Cloud save and local fallback behaviour are implemented in the save manager; backend availability, account permissions and offline/reconnect behaviour require environment-backed QA.

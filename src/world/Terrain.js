@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { distanceToPolyline, MEADOW_OUTLET_ANCHORS, MEADOW_RIVER_ANCHORS } from './MeadowLayout.js';
 
 // Ground mesh and the height function used by everything that stands on it.
 // `mode` ('garden' | 'room') lives here because height() is flat (0) indoors.
@@ -14,7 +15,7 @@ export class Terrain {
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i), h = this.height(x, z);
       pos.setY(i, h);
-      c.setHSL(.29 + .03 * Math.sin(x * .3) * Math.cos(z * .27), .38, .55 + h * .025 + .04 * Math.sin(x * .9 + z * .7));
+      c.setHSL(.29 + .012 * Math.sin(x * .08 + z * .06), .34, .53 + h * .022 + .018 * Math.sin(x * .11 - z * .09));
       colors[i * 3] = c.r;
       colors[i * 3 + 1] = c.g;
       colors[i * 3 + 2] = c.b;
@@ -27,12 +28,17 @@ export class Terrain {
     scene.add(this.mesh);
   }
 
-  // Terrain height at (x, z). The dip near (24, -18) is the pond basin.
+  // Broad meadow hills, a recessed pond basin and the connected river/channel beds.
   height(x, z) {
     if (this.mode === 'room') return 0;
     const k = Math.min(1, Math.hypot(x, z) / 18);
-    return (Math.sin(x * .045) * Math.cos(z * .05) * 2.2 + Math.sin(x * .12 + z * .1) * .5) * k
-      - 2.6 * Math.exp(-((x - 24) * (x - 24) + (z + 18) * (z + 18)) / 70);
+    const broadHills = Math.sin(x * .031 + z * .015) * 1.35
+      + Math.cos(z * .028 - x * .019) * .95
+      + Math.sin(x * .072 + z * .054) * .28;
+    const pondBasin = 2.6 * Math.exp(-((x - 24) * (x - 24) + (z + 18) * (z + 18)) / 70);
+    const riverValley = .7 * Math.exp(-Math.pow(distanceToPolyline(x, z, MEADOW_RIVER_ANCHORS), 2) / 6);
+    const outletBed = .8 * Math.exp(-Math.pow(distanceToPolyline(x, z, MEADOW_OUTLET_ANCHORS), 2) / 4);
+    return broadHills * k - pondBasin - Math.max(riverValley, outletBed);
   }
 
   get boundX() { return this.mode === 'room' ? 13 : 100; }
