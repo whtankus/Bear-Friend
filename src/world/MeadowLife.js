@@ -105,7 +105,8 @@ export class MeadowLife {
       part(neck,fur,[0,.21,.02],[.17,.34,.18]);
       head=new THREE.Group();head.position.set(0,.48,.1);neck.add(head);
       part(head,fur,[0,0,.04],[.22,.2,.23]);
-      part(head,noseMat,[0,-.045,.28],[.19,.075,.23],new THREE.ConeGeometry(1,1,8));\n      for(const side of [-1,1])part(head,dark,[side*.065,-.015,.45],[.018,.012,.012]);
+      part(head,noseMat,[0,-.045,.28],[.19,.075,.23],new THREE.ConeGeometry(1,1,8));
+      for(const side of [-1,1])part(head,dark,[side*.065,-.015,.45],[.018,.012,.012]);
       for(const side of [-1,1]){
         eyes.push(part(head,eyeMat,[side*.17,.075,.17],[.027,.035,.025]));
         part(head,shine,[side*.177,.088,.19],[.009,.01,.008]);
