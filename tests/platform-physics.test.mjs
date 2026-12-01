@@ -26,7 +26,7 @@ const rockCollider = { x: 1, z: 0, r: .55, topY: .95 };
 const rockPlatform = { shape: 'circle', x: 1, z: 0, radius: .58, topY: .95 };
 let reachedRockTop = false;
 for (let i = 0; i < 90; i++) {
-  rockPhysics.step(1 / 60, moveRight, 0, [rockCollider], [rockPlatform]);
+  rockPhysics.step(1 / 60, i < 20 ? moveRight : neutral, 0, [rockCollider], [rockPlatform]);
   if (rockPhysics.ground && Math.abs(rockPhysics.y - .95) < .001) { reachedRockTop = true; break; }
 }
 assert.equal(reachedRockTop, true, 'jumping clears the obstacle and lands on a circular rock platform');
