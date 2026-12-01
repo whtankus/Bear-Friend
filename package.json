@@ -7,7 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node --import ./tests/verification/register.mjs ./tests/verification/lifecycle-test.mjs && node --import ./tests/verification/register.mjs ./tests/verification/inject-test.mjs ./src/main.js && node ./tests/companion-gameplay.test.mjs && node ./tests/visual-foundation.test.mjs"
+    "test": "node --import ./tests/verification/register.mjs ./tests/verification/lifecycle-test.mjs && node --import ./tests/verification/register.mjs ./tests/verification/inject-test.mjs ./src/main.js && node ./tests/companion-gameplay.test.mjs && node ./tests/visual-foundation.test.mjs && node ./tests/meadow-life.test.mjs"
   },
   "dependencies": {
     "three": "0.128.0"
