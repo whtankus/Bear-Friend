@@ -33,15 +33,21 @@ export class MeadowLife {
       if(i<path.length-1){const q=i*2;indices.push(q,q+1,q+2,q+1,q+3,q+2);shoreIndices.push(q,q+2,q+1,q+1,q+2,q+3);}
     }
     const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(vertices),3));geo.setIndex(indices);geo.computeVertexNormals();
-    const canvas=document.createElement('canvas');canvas.width=128;canvas.height=128;
-    const ctx=canvas.getContext('2d');ctx.fillStyle='#72bad4';ctx.fillRect(0,0,128,128);
-    for(let i=0;i<48;i++){ctx.strokeStyle=i%3?'rgba(232,250,255,.26)':'rgba(255,255,255,.52)';ctx.lineWidth=1+this.random()*2;ctx.beginPath();const x=this.random()*128,y=this.random()*128;ctx.moveTo(x,y);ctx.quadraticCurveTo(x+10,y-4,x+22,y+this.random()*5);ctx.stroke();}
-    this.riverTexture=new THREE.CanvasTexture(canvas);this.riverTexture.wrapS=this.riverTexture.wrapT=THREE.RepeatWrapping;this.riverTexture.repeat.set(2,12);
-    const river=this.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:this.riverTexture,color:0xffffff,transparent:true,opacity:.92,roughness:.12,metalness:.08,side:THREE.DoubleSide})));
+    const river=this.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x72bad4,transparent:true,opacity:.9,roughness:.12,metalness:.08,side:THREE.DoubleSide})));
     river.name='meadow-river';river.receiveShadow=true;
     const bankGeo=new THREE.BufferGeometry();bankGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(shoreVertices),3));bankGeo.setIndex(shoreIndices);bankGeo.computeVertexNormals();
     const banks=this.add(new THREE.Mesh(bankGeo,new THREE.MeshStandardMaterial({color:0x8e9870,roughness:1,side:THREE.DoubleSide})));
     banks.name='meadow-river-natural-banks';banks.receiveShadow=true;
+    this.riverGlints=[];
+    for(let i=0;i<18;i++){
+      const point=path[Math.floor(i/(18-1)*(path.length-1))],next=path[Math.min(path.length-1,Math.floor(i/(18-1)*(path.length-1))+1)];
+      const glint=new THREE.Mesh(new THREE.PlaneGeometry(.9+(i%3)*.35,.055),
+        new THREE.MeshBasicMaterial({color:0xe9fbff,transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false}));
+      glint.rotation.x=-Math.PI/2;glint.rotation.z=-Math.atan2(next[1]-point[1],next[0]-point[0]);
+      glint.position.set(point[0],this.terrain.height(point[0],point[1])+.23,point[1]);
+      glint.userData={baseX:point[0],baseZ:point[1],phase:i*.7};
+      this.add(glint);this.riverGlints.push(glint);
+    }
     const bridge=new THREE.Group();bridge.name='river-wooden-bridge';
     const wood=new THREE.MeshStandardMaterial({color:0x9b704d,roughness:.94});
     const deck=new THREE.Mesh(new THREE.BoxGeometry(7.5,.3,3.1),wood);deck.position.set(2,this.terrain.height(2,-22)+.72,-22);deck.rotation.y=.36;deck.castShadow=deck.receiveShadow=true;bridge.add(deck);
@@ -80,7 +86,7 @@ export class MeadowLife {
   }
   update(dt,time,ix,iz,mode) {
     const visible=mode==='garden';this.objects.forEach(object=>object.visible=visible);if(!visible)return;
-    this.riverTexture.offset.y += dt * .045;
+    this.riverGlints.forEach((glint,i)=>{const p=glint.userData.phase;glint.position.x=glint.userData.baseX+Math.sin(time*.35+p)*.16;glint.material.opacity=.12+.2*(.5+.5*Math.sin(time*1.4+p));});
     this.animals.forEach(group=>{const u=group.userData,p=u.phase;group.position.x=u.baseX+Math.sin(time*.2+p)*.5;group.position.z=u.baseZ+Math.cos(time*.17+p)*.38;group.position.y=this.terrain.height(group.position.x,group.position.z);group.rotation.y=Math.sin(time*.18+p)*.25;u.head.rotation.x=Math.sin(time*1.2+p)*.07;});
     this.insects.forEach(group=>{const u=group.userData,p=u.phase;group.position.set(u.x+Math.sin(time*.8+p)*.75,this.terrain.height(u.x,u.z)+1.2+Math.sin(time*2+p)*.42,u.z+Math.cos(time*.6+p)*.65);const flap=Math.sin(time*22+p)*.75;u.left.rotation.z=flap;u.right.rotation.z=-flap;});
   }
