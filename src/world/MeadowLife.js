@@ -27,7 +27,7 @@ export class MeadowLife {
       for(const side of [-1,1]) {
         const x=p[0]+nx*width*side,z=p[1]+nz*width*side;
         vertices.push(x,y,z);
-        const sx=p[0]+nx*(width+1.35)*side,sz=p[1]+nz*(width+1.05)*side;
+        const sx=p[0]+nx*(width+1.35)*side,sz=p[1]+nz*(width+1.35)*side;
         shoreVertices.push(sx,this.terrain.height(sx,sz)+.11,sz);
       }
       if(i<path.length-1){const q=i*2;indices.push(q,q+1,q+2,q+1,q+3,q+2);shoreIndices.push(q,q+2,q+1,q+1,q+2,q+3);}
@@ -53,7 +53,6 @@ export class MeadowLife {
     const wood = new THREE.MeshStandardMaterial({ color: 0x8b6041, roughness: .9 });
     const edgeWood = new THREE.MeshStandardMaterial({ color: 0x62432f, roughness: .96 });
     const stone = new THREE.MeshStandardMaterial({ color: 0x858b80, roughness: 1 });
-    const iron = new THREE.MeshStandardMaterial({ color: 0x554b40, roughness: .72, metalness: .18 });
     const bridgeGround = this.terrain.height(2, -22);
     bridge.position.set(2, bridgeGround + .72, -22);
     // The long axis now crosses the river instead of running along its bank.
