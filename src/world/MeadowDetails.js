@@ -357,7 +357,7 @@ export class MeadowDetails {
       color:0xbceef5,transparent:true,opacity:.62,side:THREE.DoubleSide,depthWrite:false
     }));
     fall.rotation.y=Math.PI/2;
-    fall.position.set(14.1,this.terrain.height(14,-18)+1.29,-18);
+    fall.position.set(14.1,this.terrain.height(24,-18)+1.29,-18);
     fall.name='pond-outlet-waterfall';this._add(fall);
     for(let i=0;i<10;i++){
       const [x,z]=centers[Math.min(centers.length-1,1+Math.floor(i*.48))];
@@ -483,7 +483,7 @@ export class MeadowDetails {
       const v=negative?[-14.8,7.55,z,14.8,7.55,z,14.8,12.15,0,-14.8,12.15,0]:
         [-14.8,12.15,0,14.8,12.15,0,14.8,7.55,z,-14.8,7.55,z];
       const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));
-      g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals();
+      g.setIndex([0,2,1,0,3,2]);g.computeVertexNormals();
       const panel=new THREE.Mesh(g,roofMat);panel.castShadow=panel.receiveShadow=true;cabin.add(panel);
       box(29.8,.34,.42,trim,0,7.5,z);
     };
