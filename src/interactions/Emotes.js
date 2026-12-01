@@ -29,10 +29,13 @@ export class Emotes {
     this._raycaster = null;
     this._pointer = null;
     this._down = null;
+    this.canvas = typeof document !== 'undefined' ? document.getElementById('c') : null;
     this.tray = requireElement('tray');
     this.tray.innerHTML = EMOTES.map((x) => '<button data-e="' + x[0] + '" title="' + x[2] + '">' + x[1] + '<small>' + x[2] + '</small></button>').join('');
-    game.disposer.on(game.input.canvas, 'pointerdown', (e) => { this._down = { x: e.clientX, y: e.clientY }; });
-    game.disposer.on(game.input.canvas, 'pointerup', (e) => this._pickBear(e));
+    if (this.canvas && typeof this.canvas.addEventListener === 'function') {
+      game.disposer.on(this.canvas, 'pointerdown', (e) => { this._down = { x: e.clientX, y: e.clientY }; });
+      game.disposer.on(this.canvas, 'pointerup', (e) => this._pickBear(e));
+    }
     game.disposer.on(this.tray, 'click', (e) => {
       const b = e.target.closest('[data-e]');
       if (b) this.play(b.dataset.e);
@@ -45,7 +48,7 @@ export class Emotes {
     this._down = null;
     if (!this._raycaster) this._raycaster = new THREE.Raycaster();
     if (!this._pointer) this._pointer = new THREE.Vector2();
-    const rect = this.game.input.canvas.getBoundingClientRect();
+    const rect = this.canvas.getBoundingClientRect();
     this._pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
     this._raycaster.setFromCamera(this._pointer, this.game.camera);
     const roots = [this.game.playerBear.root, this.game.companionBear.root];
