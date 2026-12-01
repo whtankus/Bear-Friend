@@ -35,8 +35,9 @@ const WORLD_SEED = 7;
 // collaborators from it lazily, so construction order only matters where it
 // feeds the seeded RNG (see the notes below).
 export class Game {
-  constructor({ onFatalError } = {}) {
+  constructor({ onFatalError, account } = {}) {
     this.onFatalError = onFatalError;
+    this.account = account || null;
     this.disposer = new Disposer();
     this._disposed = false;
     try {
