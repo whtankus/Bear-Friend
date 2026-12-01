@@ -67,9 +67,10 @@ export class MeadowLife {
         if(variant!==2){
           const antlerBase=new THREE.Group();antlerBase.position.set(side*.13,.28,-.01);head.add(antlerBase);
           const branch=(a,b,r=.045)=>{
-            const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=new THREE.Vector3().subVectors(B,A);
-            const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r*.65,r,d.length(),7),furLight);
-            mesh.position.copy(A).add(B).multiplyScalar(.5);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());mesh.castShadow=true;antlerBase.add(mesh);
+            const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],length=Math.hypot(dx,dy,dz);
+            const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r*.65,r,length,7),furLight);
+            mesh.position.set((a[0]+b[0])*.5,(a[1]+b[1])*.5,(a[2]+b[2])*.5);
+            mesh.rotation.z=Math.atan2(dx,dy);mesh.rotation.x=Math.atan2(-dz,Math.hypot(dx,dy));mesh.castShadow=true;antlerBase.add(mesh);
           };
           branch([0,0,0],[side*.06,.38,0],.055);
           branch([side*.04,.2,0],[side*.19,.34,.015],.035);
