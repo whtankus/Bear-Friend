@@ -276,7 +276,7 @@ export class MeadowDetails {
     const shore = new THREE.Mesh(new THREE.RingGeometry(.91,1.08,72),
       new THREE.MeshStandardMaterial({color:0x9a9279,roughness:.98,side:THREE.DoubleSide}));
     shore.rotation.x=-Math.PI/2;shore.scale.set(10.55,7.85,1);
-    shore.position.set(pondX,this.terrain.height(pondX,pondZ)+.18,pondZ);
+    shore.position.set(pondX,waterY-.12,pondZ);
     shore.name='pond-natural-stone-shore';this._add(shore);
     for(let i=0;i<30;i++){
       const a=i*Math.PI*2/30,rx=10.1+(i%3)*.25,rz=7.35+(i%4)*.18;
