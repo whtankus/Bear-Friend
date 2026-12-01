@@ -1,12 +1,13 @@
 # Bear-Friend
 
-A browser-based, single-player 3D exploration prototype. The current Batch 1 build brings together a cosy living room, a living meadow, a bear player character, a bunny companion, a Memory Spark, emotes, daily quests, collectibles, a friends panel, audio, settings and local progress saving.
+Bear-Friend is a browser-based 3D exploration game prototype with a cosy living room, a forest meadow, a bear player, a hopping bunny, wildlife, emotes, daily quests, collectibles, audio, settings and experimental online rooms.
 
 ## Technology
 
 - JavaScript ES modules
-- Three.js `0.128.0` (pinned to the version used to tune the current visuals)
+- Three.js `0.128.0`
 - Vite 7
+- Supabase JS client for account-linked services and experimental online rooms
 - GitHub Pages for static website hosting
 
 ## Requirements
@@ -45,27 +46,27 @@ The production website is generated in `dist/`.
 ## Project structure
 
 - `src/core/`: game composition, fixed-step loop, disposal and shared utilities
-- `src/player/`: input, custom character movement/physics and player integration
-- `src/characters/`: bear rig, GLB character adapter, bunny, Memory Spark and companion animation
+- `src/player/`: custom character movement, collision response and platform landing
+- `src/characters/`: bear rig, bunny, Memory Spark and character animation
 - `src/camera/`: third-person camera controller
-- `src/world/`: terrain, meadow environment/details/weather, living room, petals, lighting and day/night cycle
-- `src/systems/`: audio, local saving, quests and collectibles
-- `src/interactions/`: emotes
+- `src/world/`: terrain, meadow environment/details/weather, living room, lighting and day/night cycle
+- `src/systems/`: account integration, multiplayer rooms, audio, saving, quests and collectibles
+- `src/interactions/`: emotes and musical calls
 - `src/ui/`: HUD, menus and settings
-- `tests/verification/`: portable lifecycle, game-loop, save-validation and HTML-injection checks
-- `tests/companion-gameplay.test.mjs`: background-tab pause/resume and loop cleanup regression checks\n- `tests/visual-foundation.test.mjs`: bear rig, animation-state, customisation and GLB adapter checks\n- `assets/characters/README.md`: Blender-to-GLB character authoring and export contract
+- `tests/`: lifecycle, movement, platform, meadow-life and visual-foundation regression tests
 
 ## Current scope and limitations
 
-- The bear and companion are still generated procedurally; custom Blender-authored GLB files are not present yet. The Phase 2 visual-foundation branch adds a GLB loading/animation adapter and an asset contract, but does not silently load a missing model.
-- Movement uses a custom controller, not Rapier. Keep it authoritative when adding animated GLB models; locomotion clips should be in-place.
-- Friends and quests are local prototype systems. Progress is stored in browser `localStorage` on the current device.
-- There is no live multiplayer, Supabase account system, remote profile storage or production chat backend yet.
-- The current world includes the living room and meadow; the larger story regions are future development. The meadow has instanced rock/flower details, a terrain-following path, pond lily pads/ripples, butterflies and a lightweight rain cycle. Ambient wildlife recordings and real-time planar water reflections are not included yet.
+- Player movement uses a custom deterministic controller, not a full rigid-body engine. Obstacle collision is still an approximate circular XZ solution; walkable platforms use explicit top-surface definitions.
+- The meadow has explicit walkable definitions for the pond bridge, bridge ramps, six stepping stones and three wooden blocks. These are regression-tested, but manual in-browser traversal QA is still required.
+- The Friends side-sheet currently contains a hardcoded preview directory and local-only request state. It is not a real user discovery or friend-request service.
+- Authenticated users can create and join private multiplayer rooms using the existing Supabase room RPCs, Realtime presence/broadcast and persisted room chat. This is an experimental room system, not a finished friends/social layer. Real two-account browser testing and reconnect testing remain required.
+- Cloud save and local fallback behaviour are implemented in the save manager; backend availability, account permissions and offline/reconnect behaviour require environment-backed QA.
+- The bear and bunny are generated procedurally. Custom Blender-authored GLB models are not currently bundled as the live character assets.
+- The world currently includes the living room and meadow. Larger story regions, quests with server authority and additional gameplay activities remain future work.
 
 ## GitHub Pages
 
 The repository's GitHub Actions workflow builds the Vite project and deploys `dist/` to GitHub Pages. The relative Vite base path (`./`) supports the repository's project-site URL.
 
-
-The companion gameplay and character/meadow visual-foundation regression tests run as part of `npm test`.
+`npm test` runs the portable lifecycle and regression suites. Automated tests do not replace visual browser testing or real multi-account multiplayer QA.
