@@ -20,6 +20,7 @@ export class MeadowDetails {
     this._buildRocks();
     this._buildFlowerPatches();
     this._buildPondDetails();
+    this._buildPondStream();
     this._buildForestFloor();
     this._buildCabin();
     this._buildHouseGarden();
@@ -331,6 +332,41 @@ export class MeadowDetails {
     }
   }
 
+
+  _buildPondStream() {
+    // A narrow clear-water outlet leaves the pond and winds west through the meadow.
+    const centers=[[14,-18],[11,-17.7],[8,-17],[5,-16.2],[2,-15.6],[-2,-15.2]];
+    const positions=[],indices=[];
+    for(let i=0;i<centers.length;i++){
+      const prev=centers[Math.max(0,i-1)],next=centers[Math.min(centers.length-1,i+1)];
+      const dx=next[0]-prev[0],dz=next[1]-prev[1],len=Math.hypot(dx,dz)||1;
+      const nx=-dz/len,nz=dx/len,[x,z]=centers[i];
+      const y=i===0?this.terrain.height(24,-18)+1.38:this.terrain.height(x,z)+.18;
+      const halfWidth=1.05+(i===0?.2:0);
+      positions.push(x+nx*halfWidth,y,z+nz*halfWidth,x-nx*halfWidth,y,z-nz*halfWidth);
+      if(i<centers.length-1){const a=i*2,b=a+1,c=a+2,d=a+3;indices.push(a,b,c,b,d,c);}
+    }
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+    geometry.setIndex(indices);geometry.computeVertexNormals();
+    this.stream=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({
+      color:0x79cde1,roughness:.16,metalness:.04,transparent:true,opacity:.9,side:THREE.DoubleSide
+    }));
+    this.stream.name='meadow-pond-outlet-stream';this.stream.receiveShadow=true;this._add(this.stream);
+    const fall=new THREE.Mesh(new THREE.PlaneGeometry(2.45,.28),new THREE.MeshBasicMaterial({
+      color:0xbceef5,transparent:true,opacity:.62,side:THREE.DoubleSide,depthWrite:false
+    }));
+    fall.rotation.y=Math.PI/2;
+    fall.position.set(14.1,this.terrain.height(14,-18)+1.29,-18);
+    fall.name='pond-outlet-waterfall';this._add(fall);
+    for(let i=0;i<10;i++){
+      const [x,z]=centers[Math.min(centers.length-1,1+Math.floor(i*.48))];
+      const side=i%2?1:-1,rock=new THREE.Mesh(new THREE.IcosahedronGeometry(.28+(i%3)*.1,1),
+        new THREE.MeshStandardMaterial({color:i%2?0x999785:0xb4a991,roughness:.98,flatShading:true}));
+      rock.position.set(x+side*1.28,this.terrain.height(x,z)+.2,z);rock.scale.y=.6;rock.castShadow=true;
+      rock.name='stream-bank-rock';this._add(rock);
+    }
+  }
 
   _buildSmallPonds() {
     const sites = [{ x: -39, z: 12, rx: 5.2, rz: 3.8 }, { x: 57, z: 39, rx: 4.1, rz: 3.1 }];
