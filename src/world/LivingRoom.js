@@ -69,7 +69,8 @@ export class LivingRoom {
       const colors=['#ff9fc2','#d8c5f5','#ffdf83','#b8e5ef'];
       for(let i=0;i<85;i++){const x=(i*67)%512,y=205+(i%7)*6;c.fillStyle=colors[i%4];c.beginPath();c.arc(x,y,2.5+(i%3),0,Math.PI*2);c.fill();}
     },1,1);
-    plane(11.6,5.8,new T.MeshBasicMaterial({map:viewTexture}),0,4.65,-10.94,0);
+    const forestView = plane(11.6,5.8,new T.MeshBasicMaterial({map:viewTexture}),0,4.65,-10.94,0);
+    forestView.name = 'forest-picture-window-view';
     plane(11.35,5.55,new T.MeshBasicMaterial({color:0xdff6ff,transparent:true,opacity:.08,side:T.DoubleSide}),0,4.65,-10.88,0);
     box(11.9,.22,.22,0xf4e5ce,0,7.55,-10.72);box(11.9,.22,.22,0xf4e5ce,0,1.75,-10.72);
     box(.22,5.95,.22,0xf4e5ce,-5.95,4.65,-10.72);box(.22,5.95,.22,0xf4e5ce,5.95,4.65,-10.72);
