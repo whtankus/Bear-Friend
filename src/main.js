@@ -1,18 +1,25 @@
 import './style.css';
-import { Game } from './game/Game.js';
+import { Game } from './core/Game.js';
 
-const status = document.querySelector('#status');
-const errorBox = document.querySelector('#error');
+// Entry point: create the game, start it, and tear it down on hot reload.
+// All game logic lives in the modules under src/ (see README.md).
 
+function showFatalError(err, message) {
+  console.error(err);
+  const el = document.getElementById('err');
+  if (!el) return;
+  el.textContent = message || 'Bear-Friend could not start. Your browser may not support WebGL; try another browser or reload.';
+  el.style.display = 'flex';
+}
+
+let game = null;
 try {
-  const game = new Game(document.querySelector('#game-root'), {
-    onReady: () => { status.textContent = 'Meadow ready · Explore freely'; },
-  });
-  await game.start();
-  window.addEventListener('beforeunload', () => game.destroy(), { once: true });
-} catch (error) {
-  console.error(error);
-  status.textContent = 'The meadow could not start';
-  errorBox.textContent = error?.message || 'Unknown startup error';
-  errorBox.classList.add('visible');
+  game = new Game({ onFatalError: showFatalError });
+  game.start();
+} catch (err) {
+  showFatalError(err);
+}
+
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => { if (game) game.dispose(); });
 }
