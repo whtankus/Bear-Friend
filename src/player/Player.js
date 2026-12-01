@@ -3,8 +3,7 @@ import { poseBear } from '../characters/CharacterAnimation.js';
 
 // Ties the physics state to the bear mesh: fixed-step update, per-frame
 // interpolation, locomotion pose, emote layering, footstep / jump / landing
-// sounds and quest tracking. After update(), `ix/iy/iz` hold the interpolated
-// position the rest of the frame (camera, companions, particles) uses.
+// sounds and quest tracking. Physics stays authoritative over character motion.
 export class Player {
   constructor(game, bear) {
     this.game = game;
@@ -12,6 +11,8 @@ export class Player {
     this.physics = new PlayerPhysics(game.terrain);
     this.ix = 0; this.iy = 0; this.iz = 0;
     this._axes = { mx: 0, mz: 0, run: false };
+    this._wasGrounded = true;
+    this._landTimer = 0;
   }
 
   fixedUpdate(dt) {
@@ -26,10 +27,23 @@ export class Player {
     const ix = P.px + (P.x - P.px) * alpha, iy = P.py + (P.y - P.py) * alpha, iz = P.pz + (P.z - P.pz) * alpha;
     this.ix = ix; this.iy = iy; this.iz = iz;
     const sp = Math.hypot(P.vx, P.vz), air = !P.ground;
+
+    // Detect the airborne-to-ground transition for a short landing pose.
+    if (!P.ground) this._wasGrounded = false;
+    else if (!this._wasGrounded) {
+      this._wasGrounded = true;
+      this._landTimer = .22;
+    }
+    this._landTimer = Math.max(0, this._landTimer - dt);
+
     bear.root.position.set(ix, iy, iz);
     bear.root.rotation.y = P.pf + Math.atan2(Math.sin(P.face - P.pf), Math.cos(P.face - P.pf)) * alpha;
     P.sq = Math.max(0, P.sq - dt * 1.6);
-    poseBear(bear, dt, sp, air, P.sq, P.vy, tm);
+    poseBear(bear, dt, sp, air, P.sq, P.vy, tm, {
+      grounded: P.ground,
+      run: this._axes.run && sp > 5.4,
+      landing: this._landTimer / .22,
+    });
     g.emotes.updatePlayer(dt, bear, sp, air);
     {
       const sg = Math.sin(bear.ph) > 0;
