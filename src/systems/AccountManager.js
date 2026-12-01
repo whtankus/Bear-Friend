@@ -115,6 +115,7 @@ export class AccountManager {
       last_login_date: streak?.last_login_date ?? profile.last_login_date,
       streak_timezone: streak?.streak_timezone ?? profile.streak_timezone,
       heart_count: Math.max(0, Number(hearts?.heart_count) || 0),
+      bloom_count: [3, 7, 14, 30, 50, 100].filter(day => Number(streak?.login_streak ?? profile.login_streak) >= day).length,
       garden_item_count: Array.isArray(garden?.owned) ? garden.owned.length : 0,
       petal_points: Math.max(0, Number(garden?.petal_points) || 0),
     };
