@@ -124,9 +124,9 @@ export class MultiplayerManager {
       try { await this.client.removeChannel(channel); } catch {}
     }
     for (const remote of this.remotePlayers.values()) {
-      this.game.scene.remove(remote.bear.root);
+      // Keep hidden rigs attached so Game.dispose() can release their GPU resources.
+      remote.bear.root.visible = false;
     }
-    this.remotePlayers.clear();
     this._presenceState = {};
     this.roomId = null;
     this.inviteCode = '';
@@ -264,6 +264,10 @@ export class MultiplayerManager {
   }
 
   async _handleClick(event) {
+    if (event.target.closest('#mp-close')) {
+      if (this.panel) this.panel.hidden = true;
+      return;
+    }
     const action = event.target.closest('[data-mp-action]')?.dataset.mpAction;
     if (action === 'leave') {
       await this.disconnectRoom();
