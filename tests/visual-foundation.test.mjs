@@ -6,6 +6,18 @@ import { GLBCharacterLoader } from '../src/characters/GLBCharacter.js';
 import { MeadowDetails } from '../src/world/MeadowDetails.js';
 import { WeatherSystem } from '../src/world/WeatherSystem.js';
 
+const previousDocument = globalThis.document;
+const context2d = {
+  fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+  set fillStyle(value) {}, set strokeStyle(value) {}, set lineWidth(value) {},
+};
+globalThis.document = {
+  createElement(tag) {
+    assert.equal(tag, 'canvas');
+    return { width: 128, height: 128, getContext: () => context2d };
+  },
+};
+
 const scene = new THREE.Scene();
 const shared = {
   sphere: new THREE.SphereGeometry(1, 20, 14),
@@ -85,17 +97,6 @@ instanceB.dispose();
 // The meadow detail system is tested with a lightweight canvas surface and a
 // real Three.js scene; its dedicated RNG and terrain sampling are independent
 // of the game's main seeded RNG.
-const previousDocument = globalThis.document;
-const context2d = {
-  fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
-  set fillStyle(value) {}, set strokeStyle(value) {}, set lineWidth(value) {},
-};
-globalThis.document = {
-  createElement(tag) {
-    assert.equal(tag, 'canvas');
-    return { width: 0, height: 0, getContext: () => context2d };
-  },
-};
 try {
   const meadowScene = new THREE.Scene();
   const terrain = {
