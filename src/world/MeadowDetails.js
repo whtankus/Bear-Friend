@@ -172,6 +172,8 @@ export class MeadowDetails {
       } while (tries < 40 && (
         Math.hypot(x, z) < 13 ||
         Math.hypot(x - 24, z + 18) < 13 ||
+        (Math.abs(x + 22) < 18 && Math.abs(z) < 15) ||
+        (Math.abs(x - 24) < 13 && Math.abs(z + 18) < 4) ||
         this._pathDistance(x, z) < 4.1
       ));
       const scale = .38 + this.random() * .9;
@@ -221,6 +223,8 @@ export class MeadowDetails {
       } while (tries < 40 && (
         Math.hypot(x, z) < 10 ||
         Math.hypot(x - 24, z + 18) < 12 ||
+        (Math.abs(x + 22) < 17 && Math.abs(z) < 14) ||
+        (Math.abs(x - 24) < 12 && Math.abs(z + 18) < 3.5) ||
         this._pathDistance(x, z) < 3.2
       ));
 
