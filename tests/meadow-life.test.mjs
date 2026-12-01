@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { MeadowLife } from '../src/world/MeadowLife.js';
+const scene = new THREE.Scene();
+const terrain = { height: (x,z) => Math.sin(x*.02)*.1 + Math.cos(z*.02)*.1 };
+const life = new MeadowLife(scene, terrain);
+assert.equal(life.animals.length, 6, 'woodland animals and ducks are created');
+assert.equal(life.insects.length, 38, 'ambient insects are created');
+assert.ok(life.objects.some(o => o.name === 'meadow-river'), 'river mesh exists');
+assert.ok(life.objects.some(o => o.name === 'river-wooden-bridge'), 'bridge exists');
+life.update(1/60, 2, 0, 0, 'garden');
+assert.ok(life.animals.every(a => Number.isFinite(a.position.y)), 'NPC positions remain finite');
+life.update(1/60, 3, 0, 0, 'room');
+assert.ok(life.objects.every(o => !o.visible), 'meadow life hides indoors');
+console.log('Meadow life tests passed: river, bridge, wildlife NPCs and insects');
