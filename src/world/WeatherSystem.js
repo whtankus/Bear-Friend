@@ -53,12 +53,16 @@ export class WeatherSystem {
   }
 
   update(dt, time, playerX, playerZ, mode) {
-    this._advanceWeather(dt);
     const outdoors = mode === 'garden';
-    const raining = outdoors && this.state !== 'clear';
+    if (!outdoors) {
+      this.drops.visible = false;
+      return;
+    }
+    this._advanceWeather(dt);
+    const raining = this.state !== 'clear';
     this.drops.visible = raining;
 
-    if (outdoors && this.scene.fog) {
+    if (this.scene.fog) {
       this.scene.fog.density = this.state === 'clear' ? .009 : (this.state === 'drizzle' ? .0105 : .012);
     }
     if (!raining) return;
