@@ -113,6 +113,7 @@ try {
   assert.equal(meadow.lilyPads.count, 11, 'pond lilies are instanced');
   assert.ok(meadow.platforms.length >= 12, 'bridge, stepping stones and wooden blocks expose walkable surfaces');
   assert.equal(meadow.bridge.name, 'walkable-pond-bridge', 'pond bridge is built as a solid structure');
+  assert.equal(meadow.stream.name, 'meadow-pond-outlet-stream', 'pond outlet stream is part of the forest water system');
   assert.equal(meadow.cabin.position.x, -22, 'forest house is placed beside the playable starting area');
   assert.equal(meadow.butterflies.length, 9, 'meadow wildlife groups are created');
   meadow.update(1 / 60, 4.5);
