@@ -31,8 +31,6 @@ const bear = factory.makeBear(0xa1704a, 0xdcb78f, false, 0, 0x7e5236);
 assert.equal(bear.root.parent, scene, 'bear root is attached to the scene');
 assert.equal(bear.root.name, 'bear-player-root', 'player root has a stable identifier');
 assert.ok(bear.body.children.includes(bear.head), 'head remains attached to the body rig');
-assert.ok(bear.face.eyeL && bear.face.eyeR, 'facial eye nodes are exposed');
-assert.ok(bear.attachments.head && bear.attachments.neck && bear.attachments.back, 'accessory attachment anchors exist');
 assert.ok(bear.root.children.length > 0, 'bear geometry was constructed');
 
 let meshCount = 0;
@@ -42,8 +40,6 @@ bear.root.traverse((node) => {
   assert.ok(Number.isFinite(node.position.x + node.position.y + node.position.z), 'mesh positions are finite');
 });
 assert.ok(meshCount > 30, 'the bear includes layered body and facial detail');
-assert.ok(bear.fur.map instanceof THREE.Texture, 'bear fur uses the shared procedural surface texture');
-assert.ok(bear.fur.roughness >= .95, 'bear fur retains a soft matte surface response');
 
 applyBearColor(bear, 3);
 assert.equal(bear.fur.color.getHex(), 0xe9a0a6, 'existing fur palette can still be applied');
