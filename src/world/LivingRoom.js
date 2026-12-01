@@ -39,7 +39,9 @@ export class LivingRoom {
         }
       }, 7, 5.5), roughness: .9 }), 0, 0, 0, 0);
     floor.rotation.x = -Math.PI / 2;
-    plane(28, 9, wallM(14), 0, 4.5, -11, 0);
+    // Back wall is built around a real picture window so the forest view is visible from inside.
+    plane(8,9,wallM(4),-10,4.5,-11,0); plane(8,9,wallM(4),10,4.5,-11,0);
+    plane(28,1.6,wallM(14),0,8.2,-11,0); plane(28,2,wallM(14),0,1,-11,0);
     // Garden-facing doorway, with the wooden door swung open on its hinge.
     plane(12.2, 9, wallM(6), -7.9, 4.5, 11, Math.PI); plane(12.2, 9, wallM(6), 7.9, 4.5, 11, Math.PI);
     box(3.6, .35, .35, 0xf1d4ad, 0, 7.15, 10.82);
@@ -53,14 +55,27 @@ export class LivingRoom {
     box(28, .5, .25, 0xffffff, 0, .25, -10.9); box(28, .5, .25, 0xffffff, 0, .25, 10.9);
     box(.25, .5, 22, 0xffffff, -13.9, .25, 0); box(.25, .5, 22, 0xffffff, 13.9, .25, 0);
 
-    // Window with a sunny view and pink curtains.
-    box(6.4, 5.4, .2, 0xffffff, 0, 4.2, -10.9);
-    plane(5.6, 4.6, new T.MeshBasicMaterial({ map: tex(64, 64, (c) => {
-      const g = c.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, '#fff0c4'); g.addColorStop(1, '#ffd3a6');
-      c.fillStyle = g; c.fillRect(0, 0, 64, 64); c.fillStyle = '#ffe27a'; c.beginPath(); c.arc(40, 24, 10, 0, 7); c.fill();
-    }, 1, 1) }), 0, 4.2, -10.78, 0);
-    box(.15, 4.6, .1, 0xffffff, 0, 4.2, -10.72); box(5.6, .15, .1, 0xffffff, 0, 4.2, -10.72); box(7, .3, .6, 0xf3d3df, 0, 1.55, -10.65);
-    box(1.2, 5.8, .3, 0xf6b8cf, -3.9, 4.4, -10.7); box(1.2, 5.8, .3, 0xf6b8cf, 3.9, 4.4, -10.7);
+    // Wide forest-facing window: layered sky, hills, trees and flower meadow outside.
+    const viewTexture = tex(512,256,(c)=>{
+      c.fillStyle='#bfe4ef';c.fillRect(0,0,512,256);
+      c.fillStyle='#fff0c7';c.fillRect(0,0,512,70);
+      c.fillStyle='#9fc9a0';c.beginPath();c.moveTo(0,142);c.lineTo(80,92);c.lineTo(160,132);c.lineTo(250,82);c.lineTo(350,135);c.lineTo(430,88);c.lineTo(512,130);c.lineTo(512,256);c.lineTo(0,256);c.fill();
+      c.fillStyle='#6f9c72';c.fillRect(0,172,512,84);
+      for(let i=0;i<17;i++){
+        const x=i*32+8,h=34+(i%5)*9;
+        c.fillStyle='#79563f';c.fillRect(x+10,150-h*.35,8,h);
+        c.fillStyle=i%2?'#527e5b':'#638e62';c.beginPath();c.arc(x+14,142-h*.45,17+(i%3)*3,0,Math.PI*2);c.fill();
+      }
+      const colors=['#ff9fc2','#d8c5f5','#ffdf83','#b8e5ef'];
+      for(let i=0;i<85;i++){const x=(i*67)%512,y=205+(i%7)*6;c.fillStyle=colors[i%4];c.beginPath();c.arc(x,y,2.5+(i%3),0,Math.PI*2);c.fill();}
+    },1,1);
+    plane(11.6,5.8,new T.MeshBasicMaterial({map:viewTexture}),0,4.65,-10.94,0);
+    plane(11.35,5.55,new T.MeshBasicMaterial({color:0xdff6ff,transparent:true,opacity:.08,side:T.DoubleSide}),0,4.65,-10.88,0);
+    box(11.9,.22,.22,0xf4e5ce,0,7.55,-10.72);box(11.9,.22,.22,0xf4e5ce,0,1.75,-10.72);
+    box(.22,5.95,.22,0xf4e5ce,-5.95,4.65,-10.72);box(.22,5.95,.22,0xf4e5ce,5.95,4.65,-10.72);
+    box(.16,5.55,.18,0xf4e5ce,0,4.65,-10.7);box(11.5,.16,.18,0xf4e5ce,0,4.65,-10.7);
+    box(7,.3,.6,0xf3d3df,0,1.55,-10.65);
+    box(1.0,5.8,.3,0xf6b8cf,-6.6,4.4,-10.7);box(1.0,5.8,.3,0xf6b8cf,6.6,4.4,-10.7);
 
     const face = (c, bg, fur, ol, muz) => {
       c.fillStyle = bg; c.fillRect(0, 0, 128, 104);
@@ -70,10 +85,7 @@ export class LivingRoom {
       ci(35, 66, 7, 'rgba(240,163,180,.8)'); ci(93, 66, 7, 'rgba(240,163,180,.8)');
       c.strokeStyle = '#4a3027'; c.lineWidth = 2.5; c.beginPath(); c.arc(64, 70, 7, .15 * Math.PI, .85 * Math.PI); c.stroke();
     };
-    [[-8.5, '#fbe9d9', '#a1704a', '#7e5236', '#dcb78f'], [8.5, '#e4f1fa', '#fffaf2', '#dcc9b4', '#f3e3d0']].forEach((f) => {
-      box(3, 2.5, .15, 0xd9b48f, f[0], 5.2, -10.88);
-      plane(2.6, 2.1, new T.MeshBasicMaterial({ map: tex(128, 104, (c) => face(c, f[1], f[2], f[3], f[4]), 1, 1) }), f[0], 5.2, -10.79, 0);
-    });
+    // The previous character portraits are replaced by the real forest view.
 
     // Rug, lamp, plant, cushions and cocoa mug.
     const rug = new T.Mesh(new T.CircleGeometry(1, 48), mat(0xefb4c8));
@@ -123,15 +135,20 @@ export class LivingRoom {
     }
     garland(-13.6, -10.8, 13.6, -10.8, 8.4); garland(-13.8, -10.4, -13.8, 10.4, 8.4); garland(13.8, -10.4, 13.8, 10.4, 8.4);
 
-    // Pitched pastel roof: two sloped panels meet at a raised ridge.
-    const roofAngle = Math.PI / 7;
-    const leftRoof = box(29.2, .48, 12.5, 0x9c6874, 0, 9.7, -5.45);
-    leftRoof.rotation.x = -roofAngle;
-    const rightRoof = box(29.2, .48, 12.5, 0x9c6874, 0, 9.7, 5.45);
-    rightRoof.rotation.x = roofAngle;
-    box(29.8, .62, .8, 0x754b59, 0, 12.05, 0);
-    box(29.4, .34, .38, 0xb78379, 0, 7.35, -11.0);
-    box(29.4, .34, .38, 0xb78379, 0, 7.35, 11.0);
+    // Continuous matched gable roof with a clean ridge and equal eaves.
+    const roofMaterial = mat(0x795563);
+    const roofPanel = (negative) => {
+      const z = negative ? -11.7 : 11.7;
+      const v = negative ? [-14.6,7.55,z,14.6,7.55,z,14.6,12.05,0,-14.6,12.05,0]
+        : [-14.6,12.05,0,14.6,12.05,0,14.6,7.55,z,-14.6,7.55,z];
+      const geo = new T.BufferGeometry();
+      geo.setAttribute('position',new T.Float32BufferAttribute(v,3));geo.setIndex([0,1,2,0,2,3]);geo.computeVertexNormals();
+      const panel = new T.Mesh(geo,new T.MeshStandardMaterial({color:0x795563,roughness:.96,side:T.DoubleSide}));
+      panel.castShadow=panel.receiveShadow=true;RM.add(panel);
+      box(29.5,.32,.38,0xb78379,0,7.55,z);
+    };
+    roofPanel(true);roofPanel(false);
+    box(29.8,.58,.72,0x754b59,0,12.02,0);
   }
 
   animate(tm) {
