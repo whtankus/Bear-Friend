@@ -10,7 +10,6 @@ const terrain = {
 const neutral = { mx: 0, mz: 0, run: false };
 const moveRight = { mx: 1, mz: 0, run: false };
 
-// Walking from the ground onto a low stone is supported.
 const stepPhysics = new PlayerPhysics(terrain);
 stepPhysics.resetTo(0, 0);
 stepPhysics.step(1 / 60, neutral, 0, [], [
@@ -19,23 +18,20 @@ stepPhysics.step(1 / 60, neutral, 0, [], [
 assert.equal(stepPhysics.ground, true);
 assert.equal(stepPhysics.y, .45, 'low stepping stone supports the player');
 
-// A jump from the ground reaches a taller block and lands on its top.
-const jumpPhysics = new PlayerPhysics(terrain);
-jumpPhysics.resetTo(0, 0);
-jumpPhysics.bufferJump();
-let sawAirborne = false;
+// A buffered jump can clear the side of an elevated rock and land on its top.
+const rockPhysics = new PlayerPhysics(terrain);
+rockPhysics.resetTo(0, 0);
+rockPhysics.bufferJump();
+const rockCollider = { x: 1, z: 0, r: .55, topY: .95 };
+const rockPlatform = { shape: 'circle', x: 1, z: 0, radius: .58, topY: .95 };
+let reachedRockTop = false;
 for (let i = 0; i < 90; i++) {
-  jumpPhysics.step(1 / 60, neutral, 0, [], [
-    { minX: -.8, maxX: .8, minZ: -.8, maxZ: .8, topY: 1.05 },
-  ]);
-  sawAirborne ||= !jumpPhysics.ground;
-  if (i > 5 && sawAirborne && jumpPhysics.ground) break;
+  rockPhysics.step(1 / 60, moveRight, 0, [rockCollider], [rockPlatform]);
+  if (rockPhysics.ground && Math.abs(rockPhysics.y - .95) < .001) { reachedRockTop = true; break; }
 }
-assert.equal(sawAirborne, true, 'jump leaves the ground');
-assert.equal(jumpPhysics.ground, true, 'jump lands on the raised block');
-assert.equal(jumpPhysics.y, 1.05, 'jump lands on the platform top');
+assert.equal(reachedRockTop, true, 'jumping clears the obstacle and lands on a circular rock platform');
 
-// A falling player lands on the bridge deck rather than the pond floor.
+// A player falling from above lands on the bridge deck rather than the pond floor.
 const bridgePhysics = new PlayerPhysics(terrain);
 bridgePhysics.resetTo(0, 0);
 bridgePhysics.y = 2;
@@ -61,11 +57,11 @@ for (let i = 0; i < 8; i++) {
 assert.equal(rampPhysics.ground, true, 'the bridge ramp remains walkable');
 assert.ok(rampPhysics.y > 0, 'the ramp raises the player along its slope');
 
-// A circular obstacle blocks the player without disabling tangential movement.
+// Obstacles do not disable movement along an unblocked axis.
 const obstaclePhysics = new PlayerPhysics(terrain);
 obstaclePhysics.resetTo(0, 0);
 obstaclePhysics.step(1 / 60, moveRight, 0, [{ x: .3, z: 0, r: .5 }], []);
 assert.ok(obstaclePhysics.x < -.5, 'the player is pushed away from an overlapping obstacle');
-assert.ok(Math.abs(obstaclePhysics.z) < .01, 'unblocked axis remains stable');
+assert.ok(Math.abs(obstaclePhysics.z) < .01, 'the unblocked axis remains stable');
 
-console.log('Movement, jump, bridge, ramp and obstacle physics tests passed');
+console.log('Movement, jumping, circular rock, bridge, ramp and obstacle tests passed');
