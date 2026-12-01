@@ -268,6 +268,19 @@ export class MeadowDetails {
   _buildPondDetails() {
     const pondX = 24, pondZ = -18;
     const waterY = this.terrain.height(pondX, pondZ) + 1.43;
+    const shore = new THREE.Mesh(new THREE.RingGeometry(.91,1.08,72),
+      new THREE.MeshStandardMaterial({color:0x9a9279,roughness:.98,side:THREE.DoubleSide}));
+    shore.rotation.x=-Math.PI/2;shore.scale.set(10.55,7.85,1);
+    shore.position.set(pondX,this.terrain.height(pondX,pondZ)+.18,pondZ);
+    shore.name='pond-natural-stone-shore';this._add(shore);
+    for(let i=0;i<30;i++){
+      const a=i*Math.PI*2/30,rx=10.1+(i%3)*.25,rz=7.35+(i%4)*.18;
+      const x=pondX+Math.cos(a)*rx,z=pondZ+Math.sin(a)*rz,size=.35+(i%4)*.12;
+      const rock=new THREE.Mesh(new THREE.IcosahedronGeometry(size,1),
+        new THREE.MeshStandardMaterial({color:i%2?0x9b9a8a:0xb1a58e,roughness:.98,flatShading:true}));
+      rock.position.set(x,this.terrain.height(x,z)+size*.25,z);
+      rock.scale.y=.58;rock.castShadow=true;rock.name='pond-shore-rock';this._add(rock);
+    }
     const padCount = 11;
     this.lilyPads = new THREE.InstancedMesh(
       new THREE.CircleGeometry(.58, 12),
@@ -493,8 +506,8 @@ export class MeadowDetails {
     const bridge=new THREE.Group();bridge.name='walkable-pond-bridge';
     const px=24,pz=-18,deckY=1.2;
     const add=(w,h,d,mat,x,y,z,rz=0)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);o.position.set(x,y,z);o.rotation.z=rz;o.castShadow=o.receiveShadow=true;bridge.add(o);return o;};
-    add(18,.34,3.25,timber,24,deckY-.17,pz);
-    for(let i=0;i<25;i++)add(.68,.16,3.05,planks,15.35+i*.72,deckY+.04,pz);
+    add(18,.34,3.25,timber,24,deckY-.37,pz);
+    for(let i=0;i<25;i++)add(.68,.2,3.05,planks,15.35+i*.72,deckY-.1,pz);
     for(const z of [pz-1.72,pz+1.72]){
       add(18,.24,.22,edge,24,deckY+.42,z);
       for(let i=0;i<7;i++)add(.22,1.05,.22,timber,16+i*2.65,deckY+.82,z);
@@ -514,7 +527,7 @@ export class MeadowDetails {
     stones.forEach(([x,z],i)=>{
       const y=this.terrain.height(x,z)+.48,s=.9+(i%2)*.12;
       const stone=new THREE.Mesh(new THREE.CylinderGeometry(s*.92,s,.5,7),new THREE.MeshStandardMaterial({color:i%2?0x9b9889:0xb1a995,roughness:.98,flatShading:true}));
-      stone.position.set(x,y-.18,z);stone.rotation.y=i*.37;stone.castShadow=stone.receiveShadow=true;stone.name='jumpable-stepping-stone';this._add(stone);
+      stone.position.set(x,y-.25,z);stone.rotation.y=i*.37;stone.castShadow=stone.receiveShadow=true;stone.name='jumpable-stepping-stone';this._add(stone);
       this.platforms.push({minX:x-s*.9,maxX:x+s*.9,minZ:z-s*.9,maxZ:z+s*.9,topY:y});
     });
     [[-5,19],[1,16],[7,13]].forEach(([x,z],i)=>{
