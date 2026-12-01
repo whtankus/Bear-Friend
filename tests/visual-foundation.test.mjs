@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { BearFactory, applyBearColor } from '../src/characters/Bear.js';
+import { poseBear } from '../src/characters/CharacterAnimation.js';
+
+const scene = new THREE.Scene();
+const shared = {
+  sphere: new THREE.SphereGeometry(1, 20, 14),
+  mat: (color) => new THREE.MeshStandardMaterial({ color, roughness: .85 }),
+};
+const factory = new BearFactory(scene, shared);
+const bear = factory.makeBear(0xa1704a, 0xdcb78f, false, 0, 0x7e5236);
+
+assert.equal(bear.root.parent, scene, 'bear root is attached to the scene');
+assert.equal(bear.root.name, 'bear-player-root', 'player root has a stable identifier');
+assert.ok(bear.body.children.includes(bear.head), 'head remains attached to the body rig');
+assert.ok(bear.face.eyeL && bear.face.eyeR, 'facial eye nodes are exposed');
+assert.ok(bear.attachments.head && bear.attachments.neck && bear.attachments.back, 'accessory attachment anchors exist');
+assert.ok(bear.root.children.length > 0, 'bear geometry was constructed');
+
+let meshCount = 0;
+bear.root.traverse((node) => {
+  if (!node.isMesh) return;
+  meshCount++;
+  assert.ok(Number.isFinite(node.position.x + node.position.y + node.position.z), 'mesh positions are finite');
+});
+assert.ok(meshCount > 30, 'the bear includes layered body and facial detail');
+
+applyBearColor(bear, 3);
+assert.equal(bear.fur.color.getHex(), 0xe9a0a6, 'existing fur palette can still be applied');
+
+const pose = (speed, airborne, verticalVelocity, options = {}) => {
+  poseBear(bear, 1 / 60, speed, airborne, 0, verticalVelocity, 3, options);
+  assert.ok(Number.isFinite(bear.body.scale.x + bear.body.scale.y + bear.body.scale.z), 'pose transforms remain finite');
+};
+
+pose(0, false, 0, { grounded: true });
+assert.equal(bear.animationState, 'idle');
+pose(3, false, 0, { grounded: true, run: false });
+assert.equal(bear.animationState, 'walk');
+pose(8, false, 0, { grounded: true, run: true });
+assert.equal(bear.animationState, 'run');
+pose(0, true, 5, { grounded: false });
+assert.equal(bear.animationState, 'jump');
+pose(0, true, -2, { grounded: false });
+assert.equal(bear.animationState, 'fall');
+pose(0, false, 0, { grounded: true, landing: .7 });
+assert.equal(bear.animationState, 'land');
+pose(0, false, 0, { grounded: true, landing: 0 });
+assert.equal(bear.animationState, 'idle');
+
+console.log('Visual foundation tests passed:', meshCount, 'bear meshes; six animation states');
