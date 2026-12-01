@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { SkeletonUtils } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 const normalizeName = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -29,7 +29,7 @@ export class GLBCharacterLoader {
     const source = gltf.scene || (gltf.scenes && gltf.scenes[0]);
     if (!source) throw new Error(`Character asset "${url}" has no scene root`);
 
-    const root = cloneSkeleton(source);
+    const root = SkeletonUtils.clone(source);
     root.name = name;
     root.traverse((node) => {
       if (node.isMesh) {
