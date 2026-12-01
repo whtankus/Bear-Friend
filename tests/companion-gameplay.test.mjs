@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { GameLoop } from '../../src/core/GameLoop.js';
+import { GameLoop } from '../src/core/GameLoop.js';
 
 // A tiny deterministic browser lifecycle harness for the fixed-step loop.
 let now = 1000;
