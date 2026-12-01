@@ -59,7 +59,7 @@ export class Environment {
     for (let i = 0; i < N; i++) {
       let x, z;
       do { x = (rng() - .5) * 190; z = (rng() - .5) * 190; }
-      while (Math.hypot(x, z) < 10 || Math.hypot(x - 24, z + 18) < 10 || Math.hypot(x + 42, z - 42) < 17);
+      while (Math.hypot(x, z) < 10 || Math.hypot(x - 24, z + 18) < 10 || Math.hypot(x + 42, z - 42) < 17 || (Math.abs(x + 22) < 18 && Math.abs(z) < 15) || (Math.abs(x - 24) < 13 && Math.abs(z + 18) < 4));
       const s = .8 + rng() * 1.1, y = terrain.height(x, z), r = rng() * 6;
       dum.rotation.set(0, r, 0);
       dum.scale.setScalar(s);
@@ -151,7 +151,7 @@ export class Environment {
     for (let i = 0; i < N; i++) {
       let x, z;
       do { x = (rng() - .5) * 180; z = (rng() - .5) * 180; }
-      while (Math.hypot(x, z) < 3 || Math.hypot(x - 24, z + 18) < 9);
+      while (Math.hypot(x, z) < 3 || Math.hypot(x - 24, z + 18) < 9 || (Math.abs(x + 22) < 17 && Math.abs(z) < 14) || (Math.abs(x - 24) < 12 && Math.abs(z + 18) < 3.5));
       dum.rotation.set(0, 0, 0);
       dum.scale.setScalar(.7 + rng() * .8);
       dum.position.set(x, terrain.height(x, z) + .2, z);
@@ -192,7 +192,7 @@ export class Environment {
     for (let i = 0; i < N; i++) {
       let x, z;
       do { x = (rng() - .5) * 190; z = (rng() - .5) * 190; }
-      while (Math.hypot(x - 24, z + 18) < 9.5);
+      while (Math.hypot(x - 24, z + 18) < 9.5 || (Math.abs(x + 22) < 17 && Math.abs(z) < 14) || (Math.abs(x - 24) < 12 && Math.abs(z + 18) < 3.5));
       dum.rotation.set(0, rng() * 6, 0);
       dum.scale.set(1, .7 + rng() * .9, 1);
       dum.position.set(x, terrain.height(x, z), z);
