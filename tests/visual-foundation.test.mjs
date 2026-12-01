@@ -40,6 +40,8 @@ bear.root.traverse((node) => {
   assert.ok(Number.isFinite(node.position.x + node.position.y + node.position.z), 'mesh positions are finite');
 });
 assert.ok(meshCount > 30, 'the bear includes layered body and facial detail');
+assert.ok(bear.fur.map instanceof THREE.Texture, 'bear fur uses the shared procedural surface texture');
+assert.ok(bear.fur.roughness >= .95, 'bear fur retains a soft matte surface response');
 
 applyBearColor(bear, 3);
 assert.equal(bear.fur.color.getHex(), 0xe9a0a6, 'existing fur palette can still be applied');
