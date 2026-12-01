@@ -76,13 +76,15 @@ assert.ok(furniturePhysics.x < -.27, 'bear cannot pass through a rectangular fur
 const wall = { minX: -4, maxX: 4, minZ: 2, maxZ: 2.2 };
 const wallPhysics = new PlayerPhysics(terrain);
 wallPhysics.resetTo(0, 0);
-wallPhysics.vz = 8;
-wallPhysics.step(1 / 60, neutral, 0, [wall], []);
+for (let i = 0; i < 60; i++) {
+  wallPhysics.step(1 / 60, { mx: 0, mz: 1, run: false }, 0, [wall], []);
+}
 assert.ok(wallPhysics.z < 1.53, 'room wall blocks the bear before its collision radius crosses');
 const doorwayPhysics = new PlayerPhysics(terrain);
 doorwayPhysics.resetTo(5, 0);
-doorwayPhysics.vz = 8;
-doorwayPhysics.step(1 / 60, neutral, 0, [wall], []);
-assert.ok(doorwayPhysics.z > 0, 'open space beside the wall remains traversable');
+for (let i = 0; i < 60; i++) {
+  doorwayPhysics.step(1 / 60, { mx: 0, mz: 1, run: false }, 0, [wall], []);
+}
+assert.ok(doorwayPhysics.z > 2, 'open space beside the wall remains traversable');
 
 console.log('Movement, jumping, platforms, rectangular furniture, room walls and obstacle tests passed');
