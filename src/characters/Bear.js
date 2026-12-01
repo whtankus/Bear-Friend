@@ -44,6 +44,8 @@ export class BearFactory {
     const fur = mat(furColor), muz = mat(muzzleColor);
     const ol = new THREE.MeshBasicMaterial({ color: outlineColor, side: THREE.BackSide });
     const root = new THREE.Group(), body = new THREE.Group();
+    root.name = bow ? 'bear-companion-root' : 'bear-player-root';
+    body.name = 'bear-body-rig';
     root.add(body);
     this.scene.add(root);
 
