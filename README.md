@@ -53,6 +53,7 @@ The production website is generated in `dist/`.
 - `src/interactions/`: emotes
 - `src/ui/`: HUD, menus and settings
 - `tests/verification/`: portable lifecycle, game-loop, save-validation and HTML-injection checks
+- `tests/companion-gameplay.test.mjs`: background-tab pause/resume and loop cleanup regression checks
 
 ## Current scope and limitations
 
