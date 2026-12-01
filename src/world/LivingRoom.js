@@ -43,7 +43,13 @@ export class LivingRoom {
     plane(8,7.55,wallM(4),-10,3.775,-11,0); plane(8,7.55,wallM(4),10,3.775,-11,0);
     plane(28,.15,wallM(14),0,7.475,-11,0); plane(28,2,wallM(14),0,1,-11,0);
     // Garden-facing doorway, with the wooden door swung open on its hinge.
-    plane(12.2, 7.55, wallM(6), -7.9, 3.775, 11, Math.PI); plane(12.2, 7.55, wallM(6), 7.9, 3.775, 11, Math.PI);
+    // Front wall is split around two windows that match the exterior facade.
+    [[-12.25,3.5],[-4.01,4.58],[4.01,4.58],[12.25,3.5]].forEach(([x,w]) =>
+      plane(w,7.55,wallM(Math.max(1,w/2)),x,3.775,11,Math.PI));
+    for(const x of [-8.4,8.4]){
+      plane(4.2,2.8,wallM(2.1),x,1.4,11,Math.PI);
+      plane(4.2,1.65,wallM(2.1),x,6.725,11,Math.PI);
+    }
     box(3.6, .35, .35, 0xf1d4ad, 0, 7.15, 10.82);
     box(.28, 5.4, .42, 0xd2a477, -1.72, 2.7, 10.72); box(.28, 5.4, .42, 0xd2a477, 1.72, 2.7, 10.72);
     const exitDoor = new T.Group(); exitDoor.position.set(-1.55, 0, 10.78); exitDoor.rotation.y = -.92; RM.add(exitDoor);
@@ -86,6 +92,14 @@ export class LivingRoom {
       ci(35, 66, 7, 'rgba(240,163,180,.8)'); ci(93, 66, 7, 'rgba(240,163,180,.8)');
       c.strokeStyle = '#4a3027'; c.lineWidth = 2.5; c.beginPath(); c.arc(64, 70, 7, .15 * Math.PI, .85 * Math.PI); c.stroke();
     };
+    // Matching front windows also show the meadow rather than blank wall panels.
+    for(const x of [-8.4,8.4]){
+      plane(3.75,2.65,new T.MeshBasicMaterial({map:viewTexture}),x,4.35,10.94,Math.PI);
+      box(.12,2.65,.12,0xf4e5ce,x-1.85,4.35,10.7);
+      box(.12,2.65,.12,0xf4e5ce,x+1.85,4.35,10.7);
+      box(3.75,.12,.12,0xf4e5ce,x,4.35,10.7);
+      box(.12,2.65,.12,0xf4e5ce,x,4.35,10.7);
+    }
     // The previous character portraits are replaced by the real forest view.
 
     // Rug, lamp, plant, cushions and cocoa mug.
