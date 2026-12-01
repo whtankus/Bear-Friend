@@ -80,7 +80,8 @@ export class MeadowLife {
   }
   update(dt,time,ix,iz,mode) {
     const visible=mode==='garden';this.objects.forEach(object=>object.visible=visible);if(!visible)return;
-    this.riverTexture.offset.y += dt * .045;\n    this.animals.forEach(group=>{const u=group.userData,p=u.phase;group.position.x=u.baseX+Math.sin(time*.2+p)*.5;group.position.z=u.baseZ+Math.cos(time*.17+p)*.38;group.position.y=this.terrain.height(group.position.x,group.position.z);group.rotation.y=Math.sin(time*.18+p)*.25;u.head.rotation.x=Math.sin(time*1.2+p)*.07;});
+    this.riverTexture.offset.y += dt * .045;
+    this.animals.forEach(group=>{const u=group.userData,p=u.phase;group.position.x=u.baseX+Math.sin(time*.2+p)*.5;group.position.z=u.baseZ+Math.cos(time*.17+p)*.38;group.position.y=this.terrain.height(group.position.x,group.position.z);group.rotation.y=Math.sin(time*.18+p)*.25;u.head.rotation.x=Math.sin(time*1.2+p)*.07;});
     this.insects.forEach(group=>{const u=group.userData,p=u.phase;group.position.set(u.x+Math.sin(time*.8+p)*.75,this.terrain.height(u.x,u.z)+1.2+Math.sin(time*2+p)*.42,u.z+Math.cos(time*.6+p)*.65);const flap=Math.sin(time*22+p)*.75;u.left.rotation.z=flap;u.right.rotation.z=-flap;});
   }
 }
