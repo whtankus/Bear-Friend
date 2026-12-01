@@ -39,7 +39,16 @@ export class LivingRoom {
         }
       }, 7, 5.5), roughness: .9 }), 0, 0, 0, 0);
     floor.rotation.x = -Math.PI / 2;
-    plane(28, 9, wallM(14), 0, 4.5, -11, 0); plane(28, 9, wallM(14), 0, 4.5, 11, Math.PI);
+    plane(28, 9, wallM(14), 0, 4.5, -11, 0);
+    // Garden-facing doorway, with the wooden door swung open on its hinge.
+    plane(12.2, 9, wallM(6), -7.9, 4.5, 11, Math.PI); plane(12.2, 9, wallM(6), 7.9, 4.5, 11, Math.PI);
+    box(3.6, .35, .35, 0xf1d4ad, 0, 7.15, 10.82);
+    box(.28, 5.4, .42, 0xd2a477, -1.72, 2.7, 10.72); box(.28, 5.4, .42, 0xd2a477, 1.72, 2.7, 10.72);
+    const exitDoor = new T.Group(); exitDoor.position.set(-1.55, 0, 10.78); exitDoor.rotation.y = -.92; RM.add(exitDoor);
+    const doorLeaf = new T.Mesh(new T.BoxGeometry(3.05, 5.25, .22), mat(0x8a5b3e)); doorLeaf.position.set(1.52, 2.65, 0); doorLeaf.castShadow = true; exitDoor.add(doorLeaf);
+    for (let i = 0; i < 4; i++) { const plank = new T.Mesh(new T.BoxGeometry(.035, 4.85, .025), mat(0xb7835b)); plank.position.set(.35 + i * .78, 2.65, .13); exitDoor.add(plank); }
+    const knob = new T.Mesh(new T.SphereGeometry(.11, 10, 8), mat(0xe7c477)); knob.position.set(2.72, 2.55, .18); exitDoor.add(knob);
+    box(4.2, .12, 1.4, 0xd6b38b, 0, .08, 11.6);
     plane(22, 9, wallM(11), -14, 4.5, 0, Math.PI / 2); plane(22, 9, wallM(11), 14, 4.5, 0, -Math.PI / 2);
     box(28, .5, .25, 0xffffff, 0, .25, -10.9); box(28, .5, .25, 0xffffff, 0, .25, 10.9);
     box(.25, .5, 22, 0xffffff, -13.9, .25, 0); box(.25, .5, 22, 0xffffff, 13.9, .25, 0);
