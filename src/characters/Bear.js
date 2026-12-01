@@ -21,7 +21,6 @@ export class BearFactory {
     this.cheek = new THREE.MeshStandardMaterial({ color: 0xf0a3b4, roughness: 1, transparent: true, opacity: .68 });
     this.pad = this.mat(0xeaa0b4);
     this.bowMat = this.mat(0xf27fa6);
-    this.white = this.mat(0xffffff);
   }
 
   // A scaled sphere parented to `parent`; the optional back-faced shell gives
@@ -81,7 +80,6 @@ export class BearFactory {
     const fur = mat(furColor);
     const muz = mat(muzzleColor);
     const belly = mat(muzzleColor);
-    const darkFur = mat(outlineColor);
     const outline = new THREE.MeshBasicMaterial({ color: outlineColor, side: THREE.BackSide });
 
     const root = new THREE.Group();
