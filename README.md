@@ -53,6 +53,7 @@ The production website is generated in `dist/`.
 - `src/interactions/`: emotes
 - `src/ui/`: HUD, menus and settings
 - `tests/verification/`: portable lifecycle, game-loop, save-validation and HTML-injection checks
+- `tests/companion-gameplay.test.mjs`: background-tab pause/resume and loop cleanup regression checks
 
 ## Current scope and limitations
 
@@ -65,3 +66,6 @@ The production website is generated in `dist/`.
 ## GitHub Pages
 
 The repository's GitHub Actions workflow builds the Vite project and deploys `dist/` to GitHub Pages. The relative Vite base path (`./`) supports the repository's project-site URL.
+
+
+The companion gameplay regression test runs as part of `npm test`.

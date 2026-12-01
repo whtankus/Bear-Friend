@@ -181,7 +181,7 @@ export class Game {
   dispose() {
     if (this._disposed) return;
     this._disposed = true;
-    if (this.loop) this.loop.stop();
+    if (this.loop) this.loop.dispose();
     this.disposer.dispose();
     if (this.scene) {
       this.scene.traverse((obj) => {
