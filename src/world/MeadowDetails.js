@@ -348,7 +348,7 @@ export class MeadowDetails {
           new THREE.MeshStandardMaterial({ color: 0x658d55, roughness: 1 }));
         stem.position.set(site.x + Math.cos(a) * site.rx * .9, this.terrain.height(site.x, site.z) + .5, site.z + Math.sin(a) * site.rz * .9);
         stem.rotation.z = Math.cos(a) * .16; stem.rotation.x = Math.sin(a) * .16; this._add(stem);
-        const head = new THREE.Mesh(new THREE.CapsuleGeometry(.09, .32, 3, 6),
+        const head = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, .32, 8),
           new THREE.MeshStandardMaterial({ color: 0x79583b, roughness: 1 }));
         head.position.copy(stem.position); head.position.y += .58; head.rotation.z = stem.rotation.z; this._add(head);
       }
