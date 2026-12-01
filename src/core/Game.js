@@ -103,7 +103,8 @@ export class Game {
 
     // systems and UI
     this.audio = new AudioManager({ disposer: this.disposer, rng: this.rng });
-    this.save = new SaveManager();
+    this.save = new SaveManager({ account: this.account });
+    this.disposer.on(window, 'pagehide', () => { void this.save.flush(); });
     this.quests = new QuestManager(this);
     this.emotes = new Emotes(this);
     this.menus = new Menus(this);
