@@ -49,7 +49,7 @@ export class MeadowLife {
       part(knee,hoofMaterial,[0,-lower*.86,.025],[.095,.075,.12]);
       return {pivot,knee};
     };
-    let head,tail,wings=[],ears=[],legs=[];
+    let head,tail,wings=[],ears=[],legs=[],eyes=[];
     if(kind==='deer'){
       part(bodyRig,fur,[0,1.02,-.04],[.48,.5,.82]);
       part(bodyRig,furLight,[0,.83,.39],[.34,.22,.38]);
@@ -60,7 +60,7 @@ export class MeadowLife {
       part(head,furLight,[0,-.12,.39],[.2,.15,.27]);
       part(head,noseMat,[0,-.11,.61],[.085,.065,.08]);
       for(const side of [-1,1]){
-        part(head,eyeMat,[side*.235,.09,.29],[.045,.055,.035]);
+        eyes.push(part(head,eyeMat,[side*.235,.09,.29],[.045,.055,.035]));
         part(head,shine,[side*.245,.112,.32],[.014,.016,.012]);
         const ear=part(head,fur,[side*.34,.27,.02],[.12,.075,.24]);ear.rotation.z=side*.42;ears.push(ear);
         part(head,furLight,[side*.35,.28,.04],[.065,.035,.16]).rotation.z=side*.42;
@@ -90,7 +90,7 @@ export class MeadowLife {
       for(const side of [-1,1]){
         const ear=part(head,fur,[side*.19,.32,.02],[.105,.24,.1],new THREE.ConeGeometry(1,1,9));ears.push(ear);
         part(head,dark,[side*.205,.31,.085],[.05,.14,.035]);
-        part(head,eyeMat,[side*.22,.075,.24],[.04,.05,.03]);
+        eyes.push(part(head,eyeMat,[side*.22,.075,.24],[.04,.05,.03]));
         part(head,shine,[side*.23,.092,.265],[.012,.014,.01]);
       }
       tail=new THREE.Group();tail.position.set(0,.8,-.67);bodyRig.add(tail);
@@ -106,7 +106,7 @@ export class MeadowLife {
       part(head,fur,[0,0,.04],[.22,.2,.23]);
       part(head,noseMat,[0,-.045,.28],[.19,.075,.23],new THREE.ConeGeometry(1,1,8));
       for(const side of [-1,1]){
-        part(head,eyeMat,[side*.17,.075,.17],[.027,.035,.025]);
+        eyes.push(part(head,eyeMat,[side*.17,.075,.17],[.027,.035,.025]));
         part(head,shine,[side*.177,.088,.19],[.009,.01,.008]);
         const wing=part(bodyRig,fur,[side*.34,.61,-.05],[.12,.25,.4]);wing.rotation.z=side*.18;wings.push(wing);
       }
@@ -117,7 +117,7 @@ export class MeadowLife {
       for(const side of [-1,1])legs.push(limb(bodyRig,fur,side*.2,.28,-.12,.12,.13,noseMat));
     }
     root.position.set(x,this.terrain.height(x,z),z);this.add(root);
-    root.userData={kind,variant,baseX:x,baseZ:z,phase:this.random()*Math.PI*2,head,bodyRig,tail,legs,wings,ears,
+    root.userData={kind,variant,baseX:x,baseZ:z,phase:this.random()*Math.PI*2,head,bodyRig,tail,legs,wings,ears,eyes,
       speed:0,roamRadius:kind==='deer'?5.5:kind==='fox'?4.2:2.6,seed:this.random()*100};
     this.animals.push(root);
     return root;
@@ -163,7 +163,7 @@ export class MeadowLife {
       const walking=u.speed>.65;
       group.position.y=ground+(kind==='duck'?.045+Math.sin(time*2.3+p)*.045:Math.abs(gait)*.035*(walking?1:.3));
       u.bodyRig.rotation.z=walking?Math.sin(time*(startled?8:4)+p)*.035:Math.sin(time*.7+p)*.018;
-      u.bodyRig.rotation.x=walking?Math.sin(time*(startled?9:4.5)+p)*.045:Math.sin(time*.8+p)*.025;
+      u.bodyRig.rotation.x=walking?Math.sin(time*(startled?9:4.5)+p)*.045:Math.sin(time*.8+p)*.025;\n      u.bodyRig.scale.y=1+Math.sin(time*2.1+p)*.012;\n      const blink=Math.pow(Math.max(0,Math.cos(time*.83+p*2)),34);\n      u.eyes.forEach(eye=>{eye.scale.y=(kind==='duck'?.035:kind==='deer'?.055:.05)*(1-.88*blink);});
       if(u.head){
         const grazing=!startled&&kind!=='duck'&&Math.sin(time*.22+p)>.76;
         const alert=startled?-.12:0;
