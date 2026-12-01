@@ -56,12 +56,55 @@ export function sanitizeSave(raw) {
 // Progress, quests, care points, friends and settings, kept in localStorage.
 // `data` is the single live object the rest of the game reads and mutates.
 export class SaveManager {
-  constructor() {
+  constructor({ account = null } = {}) {
+    this.account = account;
+    this._cloudRevision = Math.max(0, Number(account?.cloudSave?.revision) || 0);
+    this._cloudTimer = null;
+    this._writeQueue = Promise.resolve();
     let raw = null;
     try { raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch (err) { /* corrupt or blocked */ }
-    this.data = sanitizeSave(raw);
+    this.data = sanitizeSave(account?.cloudSave?.save_data || raw);
   }
   save() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data)); } catch (err) { /* quota or blocked */ }
+    if (!this.account?.client || !this.account?.user?.id) return;
+    if (this._cloudTimer) clearTimeout(this._cloudTimer);
+    this._cloudTimer = setTimeout(() => {
+      this._cloudTimer = null;
+      void this.flush();
+    }, 750);
+  }
+
+  flush() {
+    if (this._cloudTimer) {
+      clearTimeout(this._cloudTimer);
+      this._cloudTimer = null;
+    }
+    const client = this.account?.client;
+    const userId = this.account?.user?.id;
+    if (!client || !userId) return this._writeQueue;
+    const snapshot = JSON.parse(JSON.stringify(this.data));
+    this._writeQueue = this._writeQueue.then(async () => {
+      if (this.account?.user?.id !== userId) return;
+      const nextRevision = this._cloudRevision + 1;
+      const { error } = await client.from('bear_friend_game_saves').upsert({
+        user_id: userId,
+        save_data: snapshot,
+        revision: nextRevision,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'user_id' });
+      if (error) {
+        console.warn('Bear-Friend cloud save failed; local progress is preserved:', error.message || error);
+        return;
+      }
+      this._cloudRevision = nextRevision;
+    }).catch((error) => {
+      console.warn('Bear-Friend cloud save queue failed:', error?.message || error);
+    });
+    return this._writeQueue;
+  }
+
+  dispose() {
+    return this.flush();
   }
 }
