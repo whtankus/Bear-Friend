@@ -51,6 +51,35 @@ export class PlayerPhysics {
     return { x, z };
   }
 
+  _resolveRectangles(x, z, colliders, axis, feetY) {
+    // Axis-aligned solid bounds are used for room walls and furniture.
+    // Expand by the bear's collision radius so its body cannot clip through edges.
+    const radius = .48;
+    for (let pass = 0; pass < 3; pass++) {
+      let changed = false;
+      for (const obstacle of colliders || []) {
+        if (!obstacle || !Number.isFinite(obstacle.minX) || !Number.isFinite(obstacle.maxX)
+          || !Number.isFinite(obstacle.minZ) || !Number.isFinite(obstacle.maxZ)) continue;
+        if (Number.isFinite(obstacle.topY) && feetY >= obstacle.topY - .12) continue;
+        const minX = obstacle.minX - radius, maxX = obstacle.maxX + radius;
+        const minZ = obstacle.minZ - radius, maxZ = obstacle.maxZ + radius;
+        if (axis === 'x') {
+          if (z < minZ || z > maxZ || x <= minX || x >= maxX) continue;
+          const left = Math.abs(x - minX), right = Math.abs(maxX - x);
+          x = left < right ? minX : maxX;
+          changed = true;
+        } else {
+          if (x < minX || x > maxX || z <= minZ || z >= maxZ) continue;
+          const near = Math.abs(z - minZ), far = Math.abs(maxZ - z);
+          z = near < far ? minZ : maxZ;
+          changed = true;
+        }
+      }
+      if (!changed) break;
+    }
+    return { x, z };
+  }
+
   _surfaceAt(x, z, platforms, terrainY) {
     let best = { y: terrainY, platform: null };
     for (const platform of platforms || []) {
