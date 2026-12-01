@@ -8,6 +8,7 @@ export class Bunny {
     this.terrain = terrain;
     this.rng = rng;
     this.t = 0;
+    this.colliders = [];
     this.nextTarget = 0;
     this.tx = 4;
     this.tz = 9;
@@ -27,6 +28,10 @@ export class Bunny {
     blob(g, factory.eye, .035, -.08, .55, .47);
     blob(g, factory.eye, .035, .08, .55, .47);
     blob(g, factory.cheek, .05, 0, .46, .5, 1, .7, .5);
+  }
+
+  setColliders(colliders) {
+    this.colliders = Array.isArray(colliders) ? colliders : [];
   }
 
   setColliders(colliders) {
