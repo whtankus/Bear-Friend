@@ -111,12 +111,18 @@ export class AccountManager {
     );
     if (streakError) console.warn('Cute Bunny streak could not refresh:', streakError.message);
 
-    const [{ data: hearts, error: heartError }, { data: garden, error: gardenError }] = await Promise.all([
+    const [
+      { data: hearts, error: heartError },
+      { data: garden, error: gardenError },
+      { data: cloudSave, error: saveError },
+    ] = await Promise.all([
       this.client.from('profile_heart_totals').select('heart_count').eq('user_id', userId).maybeSingle(),
       this.client.from('profile_garden_collections').select('owned,petal_points').eq('user_id', userId).maybeSingle(),
+      this.client.from('bear_friend_game_saves').select('save_data,revision').eq('user_id', userId).maybeSingle(),
     ]);
     if (heartError) console.warn('Cute Bunny heart total could not load:', heartError.message);
     if (gardenError) console.warn('Cute Bunny garden collection could not load:', gardenError.message);
+    if (saveError) console.warn('Bear-Friend cloud save could not load:', saveError.message);
 
     const streak = Array.isArray(streakResult) ? streakResult[0] : streakResult;
     this.profile = {
@@ -125,6 +131,9 @@ export class AccountManager {
       last_login_date: streak?.last_login_date ?? profile.last_login_date,
       streak_timezone: streak?.streak_timezone ?? profile.streak_timezone,
       heart_count: Math.max(0, Number(hearts?.heart_count) || 0),
+      cloudSave: cloudSave && typeof cloudSave.save_data === 'object'
+        ? { save_data: cloudSave.save_data, revision: Number(cloudSave.revision) || 0 }
+        : null,
       bloom_count: [3, 7, 14, 30, 50, 100].filter(day => Number(streak?.login_streak ?? profile.login_streak) >= day).length,
       garden_item_count: Array.isArray(garden?.owned) ? garden.owned.length : 0,
       petal_points: Math.max(0, Number(garden?.petal_points) || 0),
