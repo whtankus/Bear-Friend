@@ -48,6 +48,11 @@ export class AccountManager {
     if (email) email.hidden = !registering;
     if (username) username.hidden = !registering;
     if (display) display.hidden = !registering;
+    document.getElementById('auth-identifier').required = !registering;
+    document.getElementById('auth-email').required = registering;
+    document.getElementById('auth-username').required = registering;
+    document.getElementById('auth-display').required = registering;
+    document.getElementById('auth-password').autocomplete = registering ? 'new-password' : 'current-password';
     const title = document.getElementById('auth-title');
     const intro = document.getElementById('auth-intro');
     if (title) title.textContent = registering ? 'Create your little world' : 'Welcome back';
