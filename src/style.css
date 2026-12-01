@@ -41,3 +41,32 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--sky);font-family
 @keyframes hf{0%,80%{opacity:1}100%{opacity:0;visibility:hidden}}
 @media (orientation:portrait) and (pointer:coarse){#hint{display:block}#tray{max-width:calc(100% - 24px);bottom:calc(150px + env(safe-area-inset-bottom,0px))}}
 @media (max-height:520px){#hud{display:none}.ib{width:42px;height:42px;font-size:19px}#tools{gap:8px}}
+
+/* Updated Bear-Friend interface supplied with the latest game page. */
+:root{--fg:#365344;--card:rgba(255,249,232,.88);--btn:rgba(255,249,232,.78);--sky:#dff0dc}
+html,body{background:#dff0dc;color:#365344}
+#hud{left:18px;top:18px;max-width:min(440px,calc(100vw - 36px));padding:14px 18px;border:1px solid #ffffffaa;border-radius:18px;color:#365344;background:#fff9e8df;box-shadow:0 8px 28px #27472b20;backdrop-filter:blur(12px);line-height:1.4}
+#hud b{font-size:20px;color:#294c3c;margin-bottom:4px}
+#hud small{font-size:11px;margin-top:5px}
+#top{left:auto;right:18px;top:18px;bottom:auto;display:flex;flex-direction:row;gap:8px}
+.chip{padding:10px 13px;border:1px solid #ffffffaa;color:#365344;background:#fff9e8df}
+#tools{right:18px;top:auto;bottom:18px;display:flex;flex-direction:row;gap:8px}
+.ib{width:46px;height:46px;border-radius:15px;color:#365344;background:#fff9eefa;border:1px solid #ffffffb8;box-shadow:0 5px 18px #27472b20}
+#stick{left:24px;bottom:28px;width:104px;height:104px;border:1px solid #ffffffb8;background:#fff9e88a}
+#knob{left:30px;top:30px;width:42px;height:42px;background:#fffdf3}
+#jump{left:146px;right:auto;bottom:48px;width:auto;height:auto;padding:13px 18px;border-radius:999px;color:#365344;background:#fff9eefa}
+#sheet{left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 32px));max-height:70vh;padding:16px;border-radius:22px;color:#365344;background:#fff9eefa;box-shadow:0 18px 60px #203b2d38}
+#sh-h{padding:0;margin-bottom:12px}
+#hint{left:50%;top:auto;bottom:12px;transform:translateX(-50%);background:transparent;color:#365344}
+@media(max-width:650px){
+  #hud{top:10px;left:10px;padding:10px 13px}
+  #hud small{font-size:10px}
+  #top{left:auto;right:10px;top:auto;bottom:142px;flex-direction:column}
+  #tools{right:10px;top:auto;bottom:10px;gap:5px;flex-direction:row}
+  .ib{width:40px;height:40px;font-size:18px}
+  #stick{left:14px;bottom:18px;width:88px;height:88px}
+  #knob{left:25px;top:25px;width:38px;height:38px}
+  #jump{left:112px;right:auto;bottom:38px}
+  #hint{display:none}
+  #tray{max-width:calc(100% - 24px);bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+}
