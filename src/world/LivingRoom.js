@@ -143,7 +143,7 @@ export class LivingRoom {
       const v = negative ? [-14.6,7.55,z,14.6,7.55,z,14.6,12.05,0,-14.6,12.05,0]
         : [-14.6,12.05,0,14.6,12.05,0,14.6,7.55,z,-14.6,7.55,z];
       const geo = new T.BufferGeometry();
-      geo.setAttribute('position',new T.Float32BufferAttribute(v,3));geo.setIndex([0,2,1,0,3,2]);geo.computeVertexNormals();
+      geo.setAttribute('position',new T.BufferAttribute(new Float32Array(v),3));geo.setIndex([0,2,1,0,3,2]);geo.computeVertexNormals();
       const panel = new T.Mesh(geo,new T.MeshStandardMaterial({color:0x795563,roughness:.96,side:T.DoubleSide}));
       panel.castShadow=panel.receiveShadow=true;RM.add(panel);
       box(29.5,.32,.38,0xb78379,0,7.55,z);
