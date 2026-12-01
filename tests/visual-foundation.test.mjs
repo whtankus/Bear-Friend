@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { BearFactory, applyBearColor } from '../src/characters/Bear.js';
 import { poseBear } from '../src/characters/CharacterAnimation.js';
+import { GLBCharacterLoader } from '../src/characters/GLBCharacter.js';
 
 const scene = new THREE.Scene();
 const shared = {
@@ -49,4 +50,34 @@ assert.equal(bear.animationState, 'land');
 pose(0, false, 0, { grounded: true, landing: 0 });
 assert.equal(bear.animationState, 'idle');
 
-console.log('Visual foundation tests passed:', meshCount, 'bear meshes; six animation states');
+// Exercise the GLB adapter with a deterministic in-memory GLTF result. No
+// external or placeholder model file is loaded by the live game at this stage.
+const source = new THREE.Group();
+source.name = 'asset-source';
+let loadCount = 0;
+const clip = new THREE.AnimationClip('idle', 1, []);
+const loader = new GLBCharacterLoader({
+  loader: {
+    async loadAsync() {
+      loadCount++;
+      return { scene: source, animations: [clip] };
+    },
+  },
+});
+const characterParent = new THREE.Group();
+const [instanceA, instanceB] = await Promise.all([
+  loader.create('/test/hero.glb', { parent: characterParent, name: 'test-a' }),
+  loader.create('/test/hero.glb', { parent: characterParent, name: 'test-b' }),
+]);
+assert.equal(loadCount, 1, 'same GLB URL is fetched once and cached');
+assert.notEqual(instanceA.root, instanceB.root, 'each character gets an independent scene clone');
+assert.equal(instanceA.root.parent, characterParent, 'loaded character attaches to requested parent');
+assert.equal(instanceA.play('idle'), true, 'named GLB animation can be played');
+assert.equal(instanceA.play('walk'), false, 'missing animation reports false without crashing');
+instanceA.update(1 / 60);
+instanceA.dispose();
+assert.equal(instanceA.root.parent, null, 'disposing character detaches its clone');
+assert.equal(instanceA.play('idle'), false, 'disposed character cannot start animations');
+instanceB.dispose();
+
+console.log('Visual foundation tests passed:', meshCount, 'bear meshes; six animation states; GLB adapter');
