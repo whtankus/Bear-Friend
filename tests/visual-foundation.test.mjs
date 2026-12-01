@@ -7,6 +7,7 @@ import { MeadowDetails } from '../src/world/MeadowDetails.js';
 import { WeatherSystem } from '../src/world/WeatherSystem.js';
 import { Terrain } from '../src/world/Terrain.js';
 import { Environment } from '../src/world/Environment.js';
+import { LivingRoom } from '../src/world/LivingRoom.js';
 
 const previousDocument = globalThis.document;
 const context2d = {
@@ -114,10 +115,16 @@ try {
   assert.ok(meadow.platforms.length >= 12, 'bridge, stepping stones and wooden blocks expose walkable surfaces');
   assert.equal(meadow.bridge.name, 'walkable-pond-bridge', 'pond bridge is built as a solid structure');
   assert.equal(meadow.stream.name, 'meadow-pond-outlet-stream', 'pond outlet stream is part of the forest water system');
+  assert.ok(meadow.objects.some((object) => object.name === 'streak-garden-bed-1'), 'four flower beds are built beside the house');
   assert.equal(meadow.cabin.position.x, -22, 'forest house is placed beside the playable starting area');
   assert.equal(meadow.butterflies.length, 9, 'meadow wildlife groups are created');
   meadow.update(1 / 60, 4.5);
   assert.ok(meadow.ripples.every((ring) => Number.isFinite(ring.scale.x)), 'water ripples animate with finite transforms');
+
+  const indoorScene = new THREE.Scene();
+  const livingRoom = new LivingRoom(indoorScene, shared);
+  assert.ok(indoorScene.getObjectByName('forest-picture-window-view'), 'the living-room window displays an outdoor forest view');
+  assert.ok(livingRoom.group.children.some((object) => object.geometry?.type === 'BufferGeometry'), 'the interior roof uses joined gable geometry');
 
   const weather = new WeatherSystem(meadowScene, terrain);
   weather.update(1 / 60, 0, 0, 0, 'room');
