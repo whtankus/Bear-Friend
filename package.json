@@ -1,16 +1,17 @@
 {
-  "name": "bearfriend-world",
+  "name": "bear-friend",
   "private": true,
   "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "node --import ./tests/verification/register.mjs ./tests/verification/lifecycle-test.mjs && node --import ./tests/verification/register.mjs ./tests/verification/inject-test.mjs ./src/main.js && node ./tests/companion-gameplay.test.mjs && node ./tests/visual-foundation.test.mjs && node ./tests/platform-physics.test.mjs && node ./tests/meadow-life.test.mjs"
   },
   "dependencies": {
-    "@dimforge/rapier3d-compat": "^0.18.0",
-    "three": "^0.181.0"
+    "three": "0.128.0",
+    "@supabase/supabase-js": "2.107.0"
   },
   "devDependencies": {
     "vite": "^7.2.2"

@@ -1,16 +1,14 @@
-# Bearfriend World
+# Bear-Friend
 
-A browser-based 3D exploration game prototype. The first milestone is a polished single-player meadow with third-person movement.
+Bear-Friend is a browser-based 3D exploration game prototype with a cosy living room, a forest meadow, a bear player, a hopping bunny, wildlife, emotes, daily quests, collectibles, audio, settings and experimental online rooms.
 
-## Stack
+## Technology
 
-- JavaScript (ES modules)
-- Three.js for 3D rendering
-- Rapier 3D for character collision and physics
-- Vite for local development and production builds
-- GitHub Pages for the static frontend
-- Colyseus + Node.js for a later multiplayer server
-- Supabase for a later account and persistence layer
+- JavaScript ES modules
+- Three.js `0.128.0`
+- Vite 7
+- Supabase JS client for account-linked services and experimental online rooms
+- GitHub Pages for static website hosting
 
 ## Requirements
 
@@ -26,34 +24,49 @@ npm run dev
 
 Open the local URL printed by Vite.
 
-## Production build
+## Verify and build
 
 ```bash
+npm test
 npm run build
 npm run preview
 ```
 
-The static site is generated in `dist/`.
+The production website is generated in `dist/`.
+
+## Controls
+
+- Move: `WASD` or arrow keys
+- Run: `Shift`
+- Jump: `Space`
+- Look: drag the mouse; zoom with the mouse wheel
+- Emotes: `1`–`9`, or the bottom emote tray; press `E` to show or hide it
+- Touch: on-screen joystick, jump button and drag-to-look controls
+
+## Project structure
+
+- `src/core/`: game composition, fixed-step loop, disposal and shared utilities
+- `src/player/`: custom character movement, collision response and platform landing
+- `src/characters/`: bear rig, bunny, Memory Spark and character animation
+- `src/camera/`: third-person camera controller
+- `src/world/`: terrain, meadow environment/details/weather, living room, lighting and day/night cycle
+- `src/systems/`: account integration, multiplayer rooms, audio, saving, quests and collectibles
+- `src/interactions/`: emotes and musical calls
+- `src/ui/`: HUD, menus and settings
+- `tests/`: lifecycle, movement, platform, meadow-life and visual-foundation regression tests
+
+## Current scope and limitations
+
+- Player movement uses a custom deterministic controller, not a full rigid-body engine. Obstacle collision is still an approximate circular XZ solution; walkable platforms use explicit top-surface definitions.
+- The meadow has explicit walkable definitions for the house porch, pond bridge and its ramps, plus the crowned river bridge. Old stepping stones and wooden blocks that cluttered the house approach have been removed. Manual in-browser traversal QA is still required.
+- The Friends side-sheet currently contains a hardcoded preview directory and local-only request state. It is not a real user discovery or friend-request service.
+- Authenticated users can create and join private multiplayer rooms using the existing Supabase room RPCs, Realtime presence/broadcast and persisted room chat. This is an experimental room system, not a finished friends/social layer. Real two-account browser testing and reconnect testing remain required.
+- Cloud save and local fallback behaviour are implemented in the save manager; backend availability, account permissions and offline/reconnect behaviour require environment-backed QA.
+- The bear and bunny are generated procedurally. Custom Blender-authored GLB models are not currently bundled as the live character assets.
+- The world currently includes the living room and meadow. Larger story regions, quests with server authority and additional gameplay activities remain future work.
 
 ## GitHub Pages
 
-1. Push this project to a GitHub repository.
-2. In GitHub, open **Settings → Pages**.
-3. Choose **GitHub Actions** as the build and deployment source.
-4. Add the workflow in `.github/workflows/deploy.yml` (we will add this after the repository is created and its name is confirmed).
+The repository's GitHub Actions workflow builds the Vite project and deploys `dist/` to GitHub Pages. The relative Vite base path (`./`) supports the repository's project-site URL.
 
-Vite is configured with a relative base path (`./`) so it can be hosted under a GitHub Pages project URL.
-
-## Current milestone
-
-- 3D meadow environment
-- Stylized placeholder bear character
-- Third-person follow camera
-- WASD / arrow-key movement
-- Jump and sprint
-- Rapier character controller and ground collision
-- Basic touch controls
-
-## Not included yet
-
-Multiplayer, authentication, saved player profiles, inventory, custom Blender models, sound design, quests, and gliding are intentionally deferred until the core movement feels right.
+`npm test` runs the portable lifecycle and regression suites. Automated tests do not replace visual browser testing or real multi-account multiplayer QA.
