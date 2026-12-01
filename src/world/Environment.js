@@ -59,7 +59,7 @@ export class Environment {
     for (let i = 0; i < N; i++) {
       let x, z;
       do { x = (rng() - .5) * 190; z = (rng() - .5) * 190; }
-      while (Math.hypot(x, z) < 10 || Math.hypot(x - 24, z + 18) < 10);
+      while (Math.hypot(x, z) < 10 || Math.hypot(x - 24, z + 18) < 10 || Math.hypot(x + 42, z - 42) < 17);
       const s = .8 + rng() * 1.1, y = terrain.height(x, z), r = rng() * 6;
       dum.rotation.set(0, r, 0);
       dum.scale.setScalar(s);
@@ -74,7 +74,7 @@ export class Environment {
       this.leaf2.setColorAt(i, c);
       // Record the already-generated transform without drawing from the shared
       // RNG; new branches/canopies must not reshuffle later meadow systems.
-      this.treeData.push({ x, z, y, scale: s, rotation: r });
+      this.treeData.push({ x, z, y, scale: s, rotation: r, type: i % 4 });
       this.colliders.push({ x, z, r: .72 * s });
     }
     [this.trunk, this.leaf1, this.leaf2].forEach((m) => { m.castShadow = true; scene.add(m); });
@@ -85,7 +85,7 @@ export class Environment {
     const count = this.treeData.length;
     const branchMaterial = this.trunk.material;
     this.branches = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(.055, .12, 1.15, 5), branchMaterial, count * 3
+      new THREE.CylinderGeometry(.045, .14, 1.25, 5), branchMaterial, count * 4
     );
     const canopyGeometry = new THREE.IcosahedronGeometry(.92, 1);
     const canopyMaterial = this.leaf1.material;
@@ -96,8 +96,14 @@ export class Environment {
     for (let i = 0; i < count; i++) {
       const tree = this.treeData[i], s = tree.scale;
       this.leaf1.getColorAt(i, color);
-      for (let j = 0; j < 3; j++) {
-        const angle = tree.rotation + j * Math.PI * 2 / 3;
+      const branchCount = 2 + (tree.type % 3);
+      const canopyWidth = [1.18, .88, 1.34, 1.02][tree.type];
+      dum.scale.set(s * canopyWidth, s * (1.12 + tree.type * .045), s * (1.02 + (tree.type % 2) * .12));
+      dum.position.set(tree.x, tree.y + (2.55 + tree.type * .12) * s, tree.z); dum.updateMatrix(); this.leaf1.setMatrixAt(i, dum.matrix);
+      dum.scale.set(s * canopyWidth * .76, s * [1.05, 1.28, .86, 1.16][tree.type], s * canopyWidth * .72);
+      dum.position.set(tree.x, tree.y + (3.45 + (tree.type % 2) * .28) * s, tree.z); dum.updateMatrix(); this.leaf2.setMatrixAt(i, dum.matrix);
+      for (let j = 0; j < branchCount; j++) {
+        const angle = tree.rotation + j * Math.PI * 2 / branchCount;
         dum.position.set(
           tree.x + Math.cos(angle) * .46 * s,
           tree.y + 1.55 * s,
@@ -106,7 +112,7 @@ export class Environment {
         dum.rotation.set(Math.cos(angle) * .78, -angle, Math.sin(angle) * .78);
         dum.scale.set(s * .72, s * .76, s * .72);
         dum.updateMatrix();
-        this.branches.setMatrixAt(i * 3 + j, dum.matrix);
+        this.branches.setMatrixAt(i * 4 + j, dum.matrix);
 
         dum.position.set(
           tree.x + Math.cos(angle) * .78 * s,
@@ -116,13 +122,13 @@ export class Environment {
         dum.rotation.set(0, angle, 0);
         dum.scale.setScalar(s * .62);
         dum.updateMatrix();
-        this.leaf3.setMatrixAt(i * 3 + j, dum.matrix);
-        this.leaf3.setColorAt(i * 3 + j, color);
+        this.leaf3.setMatrixAt(i * 4 + j, dum.matrix);
+        this.leaf3.setColorAt(i * 4 + j, color);
       }
 
-      dum.position.set(tree.x, tree.y + 4.05 * s, tree.z);
+      dum.position.set(tree.x + (tree.type - 1.5) * .12 * s, tree.y + (3.95 + tree.type * .08) * s, tree.z);
       dum.rotation.set(0, tree.rotation, 0);
-      dum.scale.setScalar(s * .78);
+      dum.scale.set(s * [.72, .9, .65, .82][tree.type], s * [.8, .72, .96, .84][tree.type], s * [.78, .86, .7, .92][tree.type]);
       dum.updateMatrix();
       this.leafCrown.setMatrixAt(i, dum.matrix);
       this.leafCrown.setColorAt(i, color);
