@@ -1,0 +1,1 @@
+import * as THREE from 'three';export function createShared(){return{sphere:new THREE.SphereGeometry(1,20,14),mat:(color)=>new THREE.MeshStandardMaterial({color,roughness:.85})}}

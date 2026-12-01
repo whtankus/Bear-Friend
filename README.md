@@ -1,21 +1,6 @@
-# Bearfriend World
+# Bear-Friend
 
-A browser-based 3D exploration game prototype. The first milestone is a polished single-player meadow with third-person movement.
-
-## Stack
-
-- JavaScript (ES modules)
-- Three.js for 3D rendering
-- Rapier 3D for character collision and physics
-- Vite for local development and production builds
-- GitHub Pages for the static frontend
-- Colyseus + Node.js for a later multiplayer server
-- Supabase for a later account and persistence layer
-
-## Requirements
-
-- Node.js 20.19+ or 22.12+
-- npm
+Browser-based 3D exploration prototype with a cosy living room and meadow.
 
 ## Run locally
 
@@ -24,36 +9,24 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite.
+Build with `npm run build`; preview with `npm run preview`.
 
-## Production build
+## Controls
 
-```bash
-npm run build
-npm run preview
-```
+- Move: WASD or arrow keys. Run: Shift. Jump: Space.
+- Look: drag. Zoom: mouse wheel.
+- Emotes: keys 1–9 or the bottom tray. E toggles the tray.
+- Touch: on-screen joystick, Jump button and drag to look. Landscape is recommended.
 
-The static site is generated in `dist/`.
+## Architecture
 
-## GitHub Pages
+- `src/core`: composition root, fixed-step game loop, disposal and helpers.
+- `src/world`: terrain, vegetation, pond, lighting, day/night, petals and living room.
+- `src/characters`: bear, bunny, companion, Memory Spark and procedural animation.
+- `src/player`: input and custom physics controller.
+- `src/systems`: audio, local save, quests and collectibles.
+- `src/ui`: HUD, menus and settings.
 
-1. Push this project to a GitHub repository.
-2. In GitHub, open **Settings → Pages**.
-3. Choose **GitHub Actions** as the build and deployment source.
-4. Add the workflow in `.github/workflows/deploy.yml` (we will add this after the repository is created and its name is confirmed).
+## Prototype limitations
 
-Vite is configured with a relative base path (`./`) so it can be hosted under a GitHub Pages project URL.
-
-## Current milestone
-
-- 3D meadow environment
-- Stylized placeholder bear character
-- Third-person follow camera
-- WASD / arrow-key movement
-- Jump and sprint
-- Rapier character controller and ground collision
-- Basic touch controls
-
-## Not included yet
-
-Multiplayer, authentication, saved player profiles, inventory, custom Blender models, sound design, quests, and gliding are intentionally deferred until the core movement feels right.
+The current prototype uses procedural character geometry and custom physics. Blender-authored GLB models, Rapier, online multiplayer, Supabase persistence and remote player presence are not implemented. Friends and quests are local preview systems backed by browser localStorage.

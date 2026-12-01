@@ -1,6 +1,4 @@
 import { defineConfig } from 'vite';
 
-export default defineConfig({
-  base: './',
-  build: { outDir: 'dist', assetsDir: 'assets' }
-});
+// Relative paths support deployment under the GitHub Pages project URL.
+export default defineConfig({ base: './', build: { target: 'es2020' } });

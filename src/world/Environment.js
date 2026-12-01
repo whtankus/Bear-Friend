@@ -1,0 +1,220 @@
+import * as THREE from 'three';
+
+// Wind sway injected into an instanced material's vertex shader. `timeUniform`
+// is shared so one assignment per frame animates every swaying mesh.
+function addSway(material, timeUniform, amp, freq, offset) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uT = timeUniform;
+    shader.vertexShader = 'uniform float uT;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat ph=uT*' + freq +
+      '+instanceMatrix[3].x*.45+instanceMatrix[3].z*.35;\ntransformed.x+=sin(ph)*' + amp +
+      '*(position.y+' + offset + ');\ntransformed.z+=cos(ph*.8)*' + (amp * .6) +
+      '*(position.y+' + offset + ');\n#endif');
+  };
+}
+
+const FIREFLIES = 70;
+
+// The meadow: trees, flowers, clouds, grass, pond, stars and fireflies.
+//
+// IMPORTANT: the pieces are built in the original order and draw from the shared
+// seeded RNG in the original sequence, so the layout is identical to the
+// prototype. Do not reorder the _build* calls.
+export class Environment {
+  constructor(scene, rng, terrain) {
+    this.scene = scene;
+    this.rng = rng;
+    this.terrain = terrain;
+    this.timeUniform = { value: 0 };
+    this._dummy = new THREE.Object3D();
+    this._color = new THREE.Color();
+
+    this._buildTrees();
+    this._buildFlowers();
+    this._buildClouds();
+    this._buildGrass();
+    this._buildWater();
+    this._buildStars();
+    this._buildFireflies();
+
+    // Everything that is hidden while the player is in the living room.
+    this.gardenObjects = [terrain.mesh, this.trunk, this.leaf1, this.leaf2, this.flowers,
+      ...this.clouds, this.grass, this.water, this.stars, this.fireflies];
+  }
+
+  _buildTrees() {
+    const { rng, terrain, scene, _dummy: dum, _color: c } = this;
+    const N = 90;
+    this.trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.22, .32, 1.6, 6),
+      new THREE.MeshStandardMaterial({ color: 0xb98a68, roughness: 1 }), N);
+    const leafGeo = new THREE.ConeGeometry(1.5, 2.6, 7);
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, flatShading: true });
+    addSway(leafMat, this.timeUniform, .035, '.9', 1.4);
+    this.leaf1 = new THREE.InstancedMesh(leafGeo, leafMat, N);
+    this.leaf2 = new THREE.InstancedMesh(leafGeo, leafMat, N);
+    for (let i = 0; i < N; i++) {
+      let x, z;
+      do { x = (rng() - .5) * 190; z = (rng() - .5) * 190; }
+      while (Math.hypot(x, z) < 10 || Math.hypot(x - 24, z + 18) < 10);
+      const s = .8 + rng() * 1.1, y = terrain.height(x, z), r = rng() * 6;
+      dum.rotation.set(0, r, 0);
+      dum.scale.setScalar(s);
+      dum.position.set(x, y + .8 * s, z); dum.updateMatrix(); this.trunk.setMatrixAt(i, dum.matrix);
+      dum.position.set(x, y + 2.5 * s, z); dum.updateMatrix(); this.leaf1.setMatrixAt(i, dum.matrix);
+      dum.scale.setScalar(s * .72);
+      dum.position.set(x, y + 3.7 * s, z); dum.updateMatrix(); this.leaf2.setMatrixAt(i, dum.matrix);
+      if (rng() < .28) c.setHSL(.94 + rng() * .04, .6, .8);
+      else c.setHSL(.3 + rng() * .08, .36, .5 + rng() * .1);
+      this.leaf1.setColorAt(i, c);
+      this.leaf2.setColorAt(i, c);
+    }
+    [this.trunk, this.leaf1, this.leaf2].forEach((m) => { m.castShadow = true; scene.add(m); });
+  }
+
+  _buildFlowers() {
+    const { rng, terrain, scene, _dummy: dum, _color: c } = this;
+    const N = 420, palette = [0xff9ec0, 0xffc9dc, 0xfff2a8, 0xd9c7f5, 0xbfe6ff];
+    this.flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.16, 0),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .7 }), N);
+    for (let i = 0; i < N; i++) {
+      let x, z;
+      do { x = (rng() - .5) * 180; z = (rng() - .5) * 180; }
+      while (Math.hypot(x, z) < 3 || Math.hypot(x - 24, z + 18) < 9);
+      dum.rotation.set(0, 0, 0);
+      dum.scale.setScalar(.7 + rng() * .8);
+      dum.position.set(x, terrain.height(x, z) + .2, z);
+      dum.updateMatrix();
+      this.flowers.setMatrixAt(i, dum.matrix);
+      this.flowers.setColorAt(i, c.set(palette[i % 5]));
+    }
+    scene.add(this.flowers);
+  }
+
+  _buildClouds() {
+    const { rng, scene } = this;
+    this.cloudMaterial = new THREE.MeshStandardMaterial({ color: 0xfff5f7, roughness: 1, flatShading: true, fog: false });
+    const geo = new THREE.IcosahedronGeometry(1, 0);
+    this.clouds = [];
+    for (let i = 0; i < 9; i++) {
+      const g = new THREE.Group();
+      for (let j = 0; j < 4; j++) {
+        const m = new THREE.Mesh(geo, this.cloudMaterial);
+        m.scale.set(4 + rng() * 3, 2 + rng() * 1.2, 3 + rng() * 2);
+        m.position.set(j * 4 - 6, rng() * 1.5, rng() * 3);
+        g.add(m);
+      }
+      g.position.set((rng() - .5) * 220, 38 + rng() * 16, (rng() - .5) * 220);
+      this.clouds.push(g);
+      scene.add(g);
+    }
+  }
+
+  _buildGrass() {
+    const { rng, terrain, scene, _dummy: dum, _color: c } = this;
+    const N = 2600;
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, side: THREE.DoubleSide });
+    const blade = new THREE.ConeGeometry(.09, .75, 3);
+    blade.translate(0, .375, 0);
+    addSway(mat, this.timeUniform, .3, '1.8', 0);
+    this.grass = new THREE.InstancedMesh(blade, mat, N);
+    for (let i = 0; i < N; i++) {
+      let x, z;
+      do { x = (rng() - .5) * 190; z = (rng() - .5) * 190; }
+      while (Math.hypot(x - 24, z + 18) < 9.5);
+      dum.rotation.set(0, rng() * 6, 0);
+      dum.scale.set(1, .7 + rng() * .9, 1);
+      dum.position.set(x, terrain.height(x, z), z);
+      dum.updateMatrix();
+      this.grass.setMatrixAt(i, dum.matrix);
+      this.grass.setColorAt(i, c.setHSL(.27 + rng() * .06, .4, .45 + rng() * .15));
+    }
+    scene.add(this.grass);
+  }
+
+  _buildWater() {
+    const { rng, terrain, scene } = this;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    {
+      const x = canvas.getContext('2d');
+      x.fillStyle = '#8fd0ec';
+      x.fillRect(0, 0, 128, 128);
+      x.strokeStyle = 'rgba(255,255,255,.55)';
+      x.lineWidth = 2;
+      for (let i = 0; i < 10; i++) {
+        const px = rng() * 128, py = rng() * 128, r = 6 + rng() * 10;
+        x.beginPath(); x.arc(px, py, r, .2, 2.3); x.stroke();
+      }
+    }
+    this.waterTexture = new THREE.CanvasTexture(canvas);
+    this.waterTexture.wrapS = this.waterTexture.wrapT = THREE.RepeatWrapping;
+    this.waterTexture.repeat.set(5, 5);
+    this.water = new THREE.Mesh(new THREE.CircleGeometry(9.5, 48),
+      new THREE.MeshStandardMaterial({ map: this.waterTexture, transparent: true, opacity: .86, roughness: .15 }));
+    this.water.rotation.x = -Math.PI / 2;
+    this.water.position.set(24, terrain.height(24, -18) + 1.4, -18);
+    scene.add(this.water);
+  }
+
+  _buildStars() {
+    const { rng, scene } = this;
+    const n = 260, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const u = rng() * 6.28, v = .15 + rng() * .85, r = 160;
+      a.set([Math.cos(u) * Math.sqrt(1 - v * v) * r, v * r, Math.sin(u) * Math.sqrt(1 - v * v) * r], i * 3);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(a, 3));
+    this.stars = new THREE.Points(g, new THREE.PointsMaterial({
+      color: 0xffffff, size: 2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+    this.stars.frustumCulled = false;
+    scene.add(this.stars);
+  }
+
+  _buildFireflies() {
+    const { rng, scene } = this;
+    this._ffPos = new Float32Array(FIREFLIES * 3);
+    this._ffGeo = new THREE.BufferGeometry();
+    for (let i = 0; i < FIREFLIES * 3; i++) this._ffPos[i] = (rng() - .5) * 50;
+    this._ffGeo.setAttribute('position', new THREE.BufferAttribute(this._ffPos, 3));
+    this.fireflies = new THREE.Points(this._ffGeo, new THREE.PointsMaterial({
+      color: 0xfff0a0, size: .42, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.fireflies.frustumCulled = false;
+    scene.add(this.fireflies);
+  }
+
+  setGardenVisible(visible) {
+    this.gardenObjects.forEach((o) => { o.visible = visible; });
+  }
+
+  // Shader time, pond ripple scroll, stars fade in with the night amount.
+  animate(dt, tm, night) {
+    this.timeUniform.value = tm;
+    this.waterTexture.offset.x += dt * .02;
+    this.waterTexture.offset.y += dt * .012;
+    this.stars.material.opacity = night;
+  }
+
+  updateFireflies(dt, tm, ix, iz, mode, night) {
+    const ff = this.fireflies, a = this._ffPos, rng = this.rng, H = this.terrain;
+    const on = mode === 'garden' && night > .03;
+    ff.visible = on;
+    if (!on) return;
+    ff.material.opacity = night * (.65 + .35 * Math.sin(tm * 3));
+    for (let i = 0; i < FIREFLIES; i++) {
+      let x = a[i * 3] + Math.sin(tm * .7 + i) * dt * .6, z = a[i * 3 + 2] + Math.cos(tm * .5 + i * 1.3) * dt * .6;
+      if (Math.abs(x - ix) > 25 || Math.abs(z - iz) > 25) { x = ix + (rng() - .5) * 50; z = iz + (rng() - .5) * 50; }
+      a[i * 3] = x;
+      a[i * 3 + 1] = H.height(x, z) + 1.1 + .5 * Math.sin(tm * 1.3 + i * 1.7);
+      a[i * 3 + 2] = z;
+    }
+    this._ffGeo.attributes.position.needsUpdate = true;
+  }
+
+  driftClouds(dt) {
+    this.clouds.forEach((g, i) => {
+      g.position.x += dt * (.6 + i * .08);
+      if (g.position.x > 130) g.position.x = -130;
+    });
+  }
+}

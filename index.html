@@ -1,26 +1,30 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#b8d9b4" />
-    <title>Bearfriend World — First Meadow</title>
-  </head>
-  <body>
-    <div id="game-root">
-      <div class="brand"><span class="brand-mark">✿</span><div><strong>BEARFRIEND WORLD</strong><small>FIRST MEADOW · PROTOTYPE</small></div></div>
-      <div class="hud"><span class="status-dot"></span><span id="status">Preparing the meadow…</span></div>
-      <div class="help"><b>WASD</b> move <i>·</i> <b>SPACE</b> jump <i>·</i> <b>SHIFT</b> run <i>·</i> <b>MOUSE</b> look</div>
-      <div class="mobile-help">Touch and drag to look · Use the on-screen controls to move</div>
-      <div class="touch-controls" aria-label="Touch controls">
-        <div class="move-pad">
-          <button data-move="forward" aria-label="Move forward">▲</button>
-          <div><button data-move="left" aria-label="Move left">◀</button><button data-move="back" aria-label="Move backward">▼</button><button data-move="right" aria-label="Move right">▶</button></div>
-        </div>
-        <div class="action-pad"><button id="jump" aria-label="Jump">JUMP</button><button id="run" aria-label="Run">RUN</button></div>
-      </div>
-      <div id="error" role="alert"></div>
-    </div>
-    <script type="module" src="/src/main.js"></script>
-  </body>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fde2e4">
+  <meta name="description" content="Explore a cosy world with your bear friend.">
+  <title>Bear-Friend — A cosy world to explore</title>
+  <link rel="icon" href="data:image/svg+xml,&lt;svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27&gt;&lt;text y=%27.9em%27 font-size=%2790%27&gt;🐻&lt;/text&gt;&lt;/svg&gt;">
+</head>
+<body>
+  <canvas id="c" aria-label="Bear-Friend game world"></canvas>
+  <div id="err" role="alert" aria-live="assertive"></div>
+  <div id="hud"><b>Bear-Friend</b><small>Cosy room and meadow · Explore, collect and spend time with your friends</small><small>WASD / arrows · Shift run · Space jump · 1–9 emotes · E emote tray · drag to look</small></div>
+  <div id="stick" aria-label="Movement control"><div id="knob"></div></div>
+  <button id="jump" type="button">Jump</button>
+  <div id="top"><div class="chip">🐻 <span id="pname">Honey</span></div><div class="chip">🌸 <b id="cp">0</b> · Lv <b id="lv">1</b></div></div>
+  <div id="tools">
+    <button class="ib" data-p="emotes" title="Emotes (E)" aria-label="Emotes">🎭</button>
+    <button class="ib" data-p="quests" title="Quests" aria-label="Quests">📜<i id="qdot"></i></button>
+    <button class="ib" data-p="friends" title="Friends" aria-label="Friends">👥<i id="fdot"></i></button>
+    <button class="ib" id="mode" type="button" aria-label="Switch room and garden"></button>
+    <button class="ib" data-p="settings" title="Settings" aria-label="Settings">⚙️</button>
+  </div>
+  <div id="tray" class="on" aria-label="Emote tray"></div>
+  <div id="sheet" hidden><div id="sh-h"><b id="sh-t"></b><button class="pill g" id="sh-x" type="button" aria-label="Close panel">✕</button></div><div id="sh-b"></div></div>
+  <div id="hint">↻ Rotate to landscape for the best view</div>
+  <script type="module" src="./src/main.js"></script>
+</body>
 </html>

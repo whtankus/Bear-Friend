@@ -1,18 +1,21 @@
 import './style.css';
-import { Game } from './game/Game.js';
+import { Game } from './core/Game.js';
 
-const status = document.querySelector('#status');
-const errorBox = document.querySelector('#error');
-
-try {
-  const game = new Game(document.querySelector('#game-root'), {
-    onReady: () => { status.textContent = 'Meadow ready · Explore freely'; },
-  });
-  await game.start();
-  window.addEventListener('beforeunload', () => game.destroy(), { once: true });
-} catch (error) {
-  console.error(error);
-  status.textContent = 'The meadow could not start';
-  errorBox.textContent = error?.message || 'Unknown startup error';
-  errorBox.classList.add('visible');
+// Create the modular game and dispose it cleanly during Vite hot reload.
+function showFatalError(err, message) {
+  console.error('[Bear-Friend]', err);
+  const el = document.getElementById('err');
+  if (!el) return;
+  el.textContent = message || 'Bear-Friend could not start. Your browser may not support WebGL; try another browser or reload.';
+  el.style.display = 'flex';
 }
+
+let game = null;
+try {
+  game = new Game({ onFatalError: showFatalError });
+  game.start();
+} catch (err) {
+  showFatalError(err);
+}
+
+if (import.meta.hot) import.meta.hot.dispose(() => game?.dispose());

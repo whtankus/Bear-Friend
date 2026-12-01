@@ -1,0 +1,28 @@
+import * as THREE from 'three';
+
+// Ground mesh and the height function used by everything that stands on it.
+export class Terrain {
+  constructor(scene) {
+    this.mode = 'garden';
+    const geo = new THREE.PlaneGeometry(240, 240, 120, 120);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position, colors = new Float32Array(pos.count * 3), c = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i), h = this.height(x, z);
+      pos.setY(i, h);
+      c.setHSL(.29 + .03 * Math.sin(x * .3) * Math.cos(z * .27), .38, .55 + h * .025 + .04 * Math.sin(x * .9 + z * .7));
+      colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3)); geo.computeVertexNormals();
+    this.mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+    this.mesh.receiveShadow = true; scene.add(this.mesh);
+  }
+  height(x, z) {
+    if (this.mode === 'room') return 0;
+    const k = Math.min(1, Math.hypot(x, z) / 18);
+    return (Math.sin(x * .045) * Math.cos(z * .05) * 2.2 + Math.sin(x * .12 + z * .1) * .5) * k
+      - 2.6 * Math.exp(-((x - 24) * (x - 24) + (z + 18) * (z + 18)) / 70);
+  }
+  get boundX() { return this.mode === 'room' ? 13 : 100; }
+  get boundZ() { return this.mode === 'room' ? 10 : 100; }
+}

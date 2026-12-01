@@ -1,0 +1,30 @@
+import * as THREE from 'three';
+import {Disposer} from './Disposer.js';import {GameLoop} from './GameLoop.js';import {createRng,requireElement} from './util.js';import {createShared} from './shared.js';
+import {Terrain} from '../world/Terrain.js';import {createLighting} from '../world/Lighting.js';import {Environment} from '../world/Environment.js';import {Petals} from '../world/Petals.js';import {LivingRoom} from '../world/LivingRoom.js';import {DayNightCycle} from '../world/DayNightCycle.js';
+import {BearFactory,applyBearColor} from '../characters/Bear.js';import {Bunny} from '../characters/Bunny.js';import {CompanionController} from '../characters/CompanionController.js';import {MemorySpark} from '../characters/MemorySpark.js';
+import {Player} from '../player/Player.js';import {PlayerInput} from '../player/PlayerInput.js';import {CameraController} from '../camera/CameraController.js';
+import {AudioManager} from '../systems/AudioManager.js';import {SaveManager} from '../systems/SaveManager.js';import {QuestManager} from '../systems/QuestManager.js';import {CollectibleManager} from '../systems/CollectibleManager.js';
+import {Emotes} from '../interactions/Emotes.js';import {Menus} from '../ui/Menus.js';import {HUD} from '../ui/HUD.js';import {applySettings} from '../ui/Settings.js';
+const SKY=0xfde2e4,STEP=1/60,SEED=7;
+export class Game{
+constructor({onFatalError}={}){this.onFatalError=onFatalError;this.disposer=new Disposer();this._disposed=false;try{this._init()}catch(e){this.dispose();throw e}}
+_init(){
+this.rng=createRng(SEED);const canvas=requireElement('c');this.renderer=new THREE.WebGLRenderer({canvas,antialias:true});this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+this.scene=new THREE.Scene();this.scene.background=new THREE.Color(SKY);this.scene.fog=new THREE.FogExp2(SKY,.009);this.camera=new THREE.PerspectiveCamera(55,1,.1,400);this.lights=createLighting(this.scene);
+this.terrain=new Terrain(this.scene);this.environment=new Environment(this.scene,this.rng,this.terrain);this.shared=createShared();this.bearFactory=new BearFactory(this.scene,this.shared);
+this.playerBear=this.bearFactory.makeBear(0xa1704a,0xdcb78f,false,0,0x7e5236);this.companionBear=this.bearFactory.makeBear(0xfff3e4,0xf3e3d0,true,1.7,0xdcc9b4);
+this.companion=new CompanionController(this.companionBear,this.terrain);this.companion.reset();this.bunny=new Bunny(this.scene,this.bearFactory,this.terrain,this.rng);
+this.petals=new Petals(this.scene,this.rng,this.terrain);this.room=new LivingRoom(this.scene,this.shared);this.dayNight=new DayNightCycle({scene:this.scene,hemi:this.lights.hemi,sun:this.lights.sun,cloudMaterial:this.environment.cloudMaterial});this.spark=new MemorySpark(this.scene);
+this.cameraRig=new CameraController(this.camera,this.terrain);this.player=new Player(this,this.playerBear);
+this.input=new PlayerInput({disposer:this.disposer,canvas,stickEl:requireElement('stick'),knobEl:requireElement('knob'),jumpEl:requireElement('jump'),onJump:()=>this.player.physics.bufferJump(),onLook:(dx,dy)=>this.cameraRig.rotate(dx,dy),onZoom:dy=>this.cameraRig.zoom(dy)});
+this.audio=new AudioManager({disposer:this.disposer,rng:this.rng});this.save=new SaveManager();this.quests=new QuestManager(this);this.emotes=new Emotes(this);this.menus=new Menus(this);this.hud=new HUD(this);this.collectibles=new CollectibleManager(this);
+const P=this.player.physics;this.cameraRig.snapTo(P.x,P.y,P.z);this.setMode('room');applyBearColor(this.playerBear,this.save.data.fur);applySettings(this);this.hud.refresh();
+this.disposer.on(window,'resize',()=>this.resize());this.resize();this.loop=new GameLoop({fixedStep:STEP,step:dt=>this.player.fixedUpdate(dt),frame:(dt,a,t)=>this._frame(dt,a,t),onError:e=>this.onFatalError?.(e,'Something went wrong. Please reload the page.')});
+this.disposer.add(()=>this.loop?.stop());this.disposer.on(canvas,'webglcontextlost',e=>{e.preventDefault();this.loop?.stop();this.onFatalError?.(new Error('WebGL context lost'),'Graphics reset. Reload the page to continue.')});
+}
+start(){this.loop.start()}
+setMode(mode){const P=this.player.physics;this.terrain.mode=mode;this.environment.setGardenVisible(mode==='garden');this.room.group.visible=mode==='room';this.petals.points.visible=mode==='garden';this.scene.fog.density=mode==='room'?0:.009;P.resetTo(0,5);this.companion.reset();this.bunny.reset();this.cameraRig.snapTo(P.x,P.y,P.z);this.hud.setModeLabel(mode);this.collectibles.scatterAll();if(mode==='room')this.dayNight.apply(.28);this.spark.placeNear(P.x,P.y,P.z)}
+resize(){const w=innerWidth,h=innerHeight;if(!w||!h||!this.renderer)return;this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix()}
+_frame(dt,alpha,tm){const terrain=this.terrain,P=this.player.physics,mode=terrain.mode;this.player.update(dt,alpha,tm);const{ix,iy,iz}=this.player,bx=terrain.boundX,bz=terrain.boundZ;this.companion.update(dt,tm,ix,iz,P.face,bx,bz,this.emotes);this.bunny.update(dt,ix,iz,bx,bz);this.petals.update(dt,tm,ix,iz);if(mode==='room')this.room.animate(tm);this.collectibles.update(tm);if(mode==='garden')this.dayNight.update(dt);const night=this.dayNight.night;this.environment.animate(dt,tm,night);this.environment.updateFireflies(dt,tm,ix,iz,mode,night);this.spark.update(dt,tm,ix,iy,iz,P.face,this.collectibles.items,night);this.cameraRig.update(dt,ix,iy,iz);this.dayNight.followPlayer(ix,iz);this.environment.driftClouds(dt);this.renderer.render(this.scene,this.camera)}
+dispose(){if(this._disposed)return;this._disposed=true;this.loop?.stop();this.disposer.dispose();this.scene?.traverse(o=>{o.geometry?.dispose();const a=Array.isArray(o.material)?o.material:(o.material?[o.material]:[]);for(const m of a){m.map?.dispose();m.dispose()}});this.renderer?.dispose()}
+}
