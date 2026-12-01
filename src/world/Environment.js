@@ -89,7 +89,7 @@ export class Environment {
     );
     const canopyGeometry = new THREE.IcosahedronGeometry(.92, 1);
     const canopyMaterial = this.leaf1.material;
-    this.leaf3 = new THREE.InstancedMesh(canopyGeometry, canopyMaterial, count * 3);
+    this.leaf3 = new THREE.InstancedMesh(canopyGeometry, canopyMaterial, count * 4);
     this.leafCrown = new THREE.InstancedMesh(canopyGeometry, canopyMaterial, count);
     const color = new THREE.Color();
 
