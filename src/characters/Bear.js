@@ -17,7 +17,6 @@ export class BearFactory {
     this.inner = mat(0xe7a98f);
     this.cheek = mat(0xf0a3b4);
     this.pad = mat(0xf0a3b4);
-    this.bowMat = mat(0xf27fa6);
     this.white = mat(0xffffff);
   }
 
@@ -39,7 +38,8 @@ export class BearFactory {
 
   // Returns the bear rig: { root, body, head, fur, ol, ph, ph0, sg, armL, armR, legL, legR }.
   makeBear(furColor, muzzleColor, bow, phase0, outlineColor) {
-    const { mat, nose, eye, inner, cheek, pad, bowMat, white } = this;
+    const { mat, nose, eye, inner, cheek, pad, white } = this;
+    const bowMat = bow ? mat(0xf27fa6) : null;
     const blob = this.blob.bind(this);
     const fur = mat(furColor), muz = mat(muzzleColor);
     const ol = new THREE.MeshBasicMaterial({ color: outlineColor, side: THREE.BackSide });
