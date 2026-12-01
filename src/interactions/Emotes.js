@@ -26,8 +26,8 @@ export class Emotes {
     this.pairId = null;
     this.pairT = 0;
     this.selectedBear = 'player';
-    this._raycaster = new THREE.Raycaster();
-    this._pointer = new THREE.Vector2();
+    this._raycaster = null;
+    this._pointer = null;
     this._down = null;
     this.tray = requireElement('tray');
     this.tray.innerHTML = EMOTES.map((x) => '<button data-e="' + x[0] + '" title="' + x[2] + '">' + x[1] + '<small>' + x[2] + '</small></button>').join('');
@@ -43,6 +43,8 @@ export class Emotes {
   _pickBear(event) {
     if (!this._down || Math.hypot(event.clientX - this._down.x, event.clientY - this._down.y) > 7) return;
     this._down = null;
+    if (!this._raycaster) this._raycaster = new THREE.Raycaster();
+    if (!this._pointer) this._pointer = new THREE.Vector2();
     const rect = this.game.input.canvas.getBoundingClientRect();
     this._pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
     this._raycaster.setFromCamera(this._pointer, this.game.camera);
