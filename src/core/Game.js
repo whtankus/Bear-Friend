@@ -70,6 +70,7 @@ export class Game {
     this.environment = new Environment(this.scene, this.rng, this.terrain);
     this.meadowLife = new MeadowLife(this.scene, this.terrain);
     this.environment.gardenObjects.push(...this.meadowLife.objects);
+    this.environment.colliders.push(...this.meadowLife.animals.map((animal) => ({ x: animal.userData.baseX, z: animal.userData.baseZ, r: .68 })) );
 
     // characters
     this.shared = createShared();
