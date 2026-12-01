@@ -509,13 +509,13 @@ export class MeadowDetails {
     add(18,.34,3.25,timber,24,deckY-.37,pz);
     for(let i=0;i<25;i++)add(.68,.2,3.05,planks,15.35+i*.72,deckY-.1,pz);
     for(const z of [pz-1.72,pz+1.72]){
-      add(18,.24,.22,edge,24,deckY+.42,z);
-      for(let i=0;i<7;i++)add(.22,1.05,.22,timber,16+i*2.65,deckY+.82,z);
+      add(18,.24,.22,edge,24,deckY+.12,z);
+      for(let i=0;i<7;i++)add(.22,1.05,.22,timber,16+i*2.65,deckY+.65,z);
     }
     const west=this.terrain.height(12,pz),slope=(deckY-west)/3;
-    add(3.25,.2,3.05,planks,13.5,(west+deckY)/2,pz,Math.atan(slope));
+    add(3.25,.2,3.05,planks,13.5,(west+deckY)/2-.1,pz,Math.atan(slope));
     const east=this.terrain.height(36,pz),eastSlope=(east-deckY)/3;
-    add(3.25,.2,3.05,planks,34.5,(deckY+east)/2,pz,Math.atan(eastSlope));
+    add(3.25,.2,3.05,planks,34.5,(deckY+east)/2-.1,pz,Math.atan(eastSlope));
     for(const x of [16,32])for(const z of [pz-1.25,pz+1.25])add(.34,1.2,.34,timber,x,.55,z);
     this._add(bridge);this.bridge=bridge;
     this.platforms.push(
