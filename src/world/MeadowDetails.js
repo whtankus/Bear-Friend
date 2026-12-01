@@ -351,7 +351,7 @@ export class MeadowDetails {
       if(i<centers.length-1){const a=i*2,b=a+1,c=a+2,d=a+3;indices.push(a,b,c,b,d,c);}
     }
     const geometry=new THREE.BufferGeometry();
-    geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+    geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(positions),3));
     geometry.setIndex(indices);geometry.computeVertexNormals();
     this.stream=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({
       color:0x79cde1,roughness:.16,metalness:.04,transparent:true,opacity:.9,side:THREE.DoubleSide
