@@ -64,4 +64,25 @@ obstaclePhysics.step(1 / 60, moveRight, 0, [{ x: .3, z: 0, r: .5 }], []);
 assert.ok(obstaclePhysics.x < -.5, 'the player is pushed away from an overlapping obstacle');
 assert.ok(Math.abs(obstaclePhysics.z) < .01, 'the unblocked axis remains stable');
 
-console.log('Movement, jumping, circular rock, bridge, ramp and obstacle tests passed');
+// Axis-aligned furniture blocks movement while allowing sliding around its edges.
+const furniturePhysics = new PlayerPhysics(terrain);
+furniturePhysics.resetTo(0, 0);
+furniturePhysics.step(1 / 60, moveRight, 0, [
+  { minX: .2, maxX: 1.2, minZ: -1, maxZ: 1 },
+], []);
+assert.ok(furniturePhysics.x < -.27, 'bear cannot pass through a rectangular furniture footprint');
+
+// A room wall blocks the player, but the doorway remains traversable.
+const wall = { minX: -4, maxX: 4, minZ: 2, maxZ: 2.2 };
+const wallPhysics = new PlayerPhysics(terrain);
+wallPhysics.resetTo(0, 0);
+wallPhysics.vz = 8;
+wallPhysics.step(1 / 60, neutral, 0, [wall], []);
+assert.ok(wallPhysics.z < 1.53, 'room wall blocks the bear before its collision radius crosses');
+const doorwayPhysics = new PlayerPhysics(terrain);
+doorwayPhysics.resetTo(5, 0);
+doorwayPhysics.vz = 8;
+doorwayPhysics.step(1 / 60, neutral, 0, [wall], []);
+assert.ok(doorwayPhysics.z > 0, 'open space beside the wall remains traversable');
+
+console.log('Movement, jumping, platforms, rectangular furniture, room walls and obstacle tests passed');
