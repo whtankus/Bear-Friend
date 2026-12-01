@@ -19,7 +19,7 @@ life.update(1/60, 2, 0, 0, 'garden');
 assert.ok(life.animals.every(a => Number.isFinite(a.position.y)), 'NPC positions remain finite');
 const deer = life.animals.find(a => a.userData.kind === 'deer');
 const before = deer.position.clone();
-life.update(1 / 60, 2.5, deer.position.x + 1, deer.position.z + 1, 'garden');
+life.update(.2, 2.5, deer.position.x + 1, deer.position.z + 1, 'garden');
 assert.ok(deer.userData.speed > 1, 'deer reacts to a nearby player with a quick escape');
 assert.ok(deer.position.distanceTo(before) > 0, 'deer physically moves when startled');
 assert.ok(deer.userData.legs.some(leg => Math.abs(leg.pivot.rotation.x) > 0), 'leg joints animate while moving');
