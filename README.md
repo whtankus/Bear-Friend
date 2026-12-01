@@ -48,7 +48,7 @@ The production website is generated in `dist/`.
 - `src/player/`: input, custom character movement/physics and player integration
 - `src/characters/`: bear rig, GLB character adapter, bunny, Memory Spark and companion animation
 - `src/camera/`: third-person camera controller
-- `src/world/`: terrain, meadow environment, living room, petals, lighting and day/night cycle
+- `src/world/`: terrain, meadow environment/details/weather, living room, petals, lighting and day/night cycle
 - `src/systems/`: audio, local saving, quests and collectibles
 - `src/interactions/`: emotes
 - `src/ui/`: HUD, menus and settings
@@ -61,11 +61,11 @@ The production website is generated in `dist/`.
 - Movement uses a custom controller, not Rapier. Keep it authoritative when adding animated GLB models; locomotion clips should be in-place.
 - Friends and quests are local prototype systems. Progress is stored in browser `localStorage` on the current device.
 - There is no live multiplayer, Supabase account system, remote profile storage or production chat backend yet.
-- The current world includes the living room and meadow; the larger story regions are future development.
+- The current world includes the living room and meadow; the larger story regions are future development. The meadow has instanced rock/flower details, a terrain-following path, pond lily pads/ripples, butterflies and a lightweight rain cycle. Ambient wildlife recordings and real-time planar water reflections are not included yet.
 
 ## GitHub Pages
 
 The repository's GitHub Actions workflow builds the Vite project and deploys `dist/` to GitHub Pages. The relative Vite base path (`./`) supports the repository's project-site URL.
 
 
-The companion gameplay and character visual-foundation regression tests run as part of `npm test`.
+The companion gameplay and character/meadow visual-foundation regression tests run as part of `npm test`.
