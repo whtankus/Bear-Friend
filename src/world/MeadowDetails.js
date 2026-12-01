@@ -11,6 +11,7 @@ export class MeadowDetails {
     this.butterflies = [];
     this.ripples = [];
     this.glints = [];
+    this.colliders = [];
     this.seed = 0x43dfe6a1;
 
     this._buildGroundSurface();
@@ -175,6 +176,7 @@ export class MeadowDetails {
       this.rocks.setMatrixAt(i, dummy.matrix);
       color.setHSL(.08 + this.random() * .035, .08 + this.random() * .08, .37 + this.random() * .13);
       this.rocks.setColorAt(i, color);
+      this.colliders.push({ x, z, r: scale * .72 });
     }
     this.rocks.instanceMatrix.needsUpdate = true;
     if (this.rocks.instanceColor) this.rocks.instanceColor.needsUpdate = true;
