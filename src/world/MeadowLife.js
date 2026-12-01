@@ -163,7 +163,8 @@ export class MeadowLife {
       const walking=u.speed>.65;
       group.position.y=ground+(kind==='duck'?.045+Math.sin(time*2.3+p)*.045:Math.abs(gait)*.035*(walking?1:.3));
       u.bodyRig.rotation.z=walking?Math.sin(time*(startled?8:4)+p)*.035:Math.sin(time*.7+p)*.018;
-      u.bodyRig.rotation.x=walking?Math.sin(time*(startled?9:4.5)+p)*.045:Math.sin(time*.8+p)*.025;\n      u.bodyRig.scale.y=1+Math.sin(time*2.1+p)*.012;\n      const blink=Math.pow(Math.max(0,Math.cos(time*.83+p*2)),34);\n      u.eyes.forEach(eye=>{eye.scale.y=(kind==='duck'?.035:kind==='deer'?.055:.05)*(1-.88*blink);});
+      u.bodyRig.rotation.x=walking?Math.sin(time*(startled?9:4.5)+p)*.045:Math.sin(time*.8+p)*.025;
+      u.bodyRig.scale.y=1+Math.sin(time*2.1+p)*.012;\n      const blink=Math.pow(Math.max(0,Math.cos(time*.83+p*2)),34);\n      u.eyes.forEach(eye=>{eye.scale.y=(kind==='duck'?.035:kind==='deer'?.055:.05)*(1-.88*blink);});
       if(u.head){
         const grazing=!startled&&kind!=='duck'&&Math.sin(time*.22+p)>.76;
         const alert=startled?-.12:0;
