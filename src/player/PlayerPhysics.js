@@ -1,7 +1,7 @@
 import { clamp } from '../core/util.js';
 
 // Small deterministic character controller. Obstacles are circles on XZ;
-// walkable surfaces are explicit rectangles with a flat or linear top plane.
+// walkable surfaces are explicit rectangles or circles with flat/sloped tops.
 export class PlayerPhysics {
   constructor(terrain) {
     this.terrain = terrain;
@@ -24,20 +24,20 @@ export class PlayerPhysics {
     this.snapshot();
   }
 
-  _resolveCircles(x, z, colliders, radius = .48) {
-    // Multiple passes prevent one obstacle push from leaving the player inside
-    // a neighbour and provide stable sliding around clusters.
+  _resolveCircles(x, z, colliders, feetY) {
+    // A player whose feet are above an obstacle's top can pass over it.
+    // Repeated passes stabilise clusters and preserve movement along a wall.
     for (let pass = 0; pass < 3; pass++) {
       let changed = false;
       for (const obstacle of colliders || []) {
         if (!obstacle || !Number.isFinite(obstacle.x) || !Number.isFinite(obstacle.z)) continue;
+        if (Number.isFinite(obstacle.topY) && feetY >= obstacle.topY - .12) continue;
         const dx = x - obstacle.x, dz = z - obstacle.z;
         const distance = Math.hypot(dx, dz);
-        const minimum = Math.max(0, Number(obstacle.r) || 0) + radius;
+        const minimum = Math.max(0, Number(obstacle.r) || 0) + .48;
         if (distance >= minimum) continue;
         if (distance < 1e-5) {
-          // Deterministic escape direction for a centre-overlap.
-          x += radius + (Number(obstacle.r) || 0);
+          x += minimum;
           changed = true;
         } else {
           const push = (minimum - distance) / distance;
@@ -54,10 +54,14 @@ export class PlayerPhysics {
   _surfaceAt(x, z, platforms, terrainY) {
     let best = { y: terrainY, platform: null };
     for (const platform of platforms || []) {
-      if (x < platform.minX || x > platform.maxX || z < platform.minZ || z > platform.maxZ) continue;
+      if (platform.shape === 'circle') {
+        if (Math.hypot(x - platform.x, z - platform.z) > platform.radius) continue;
+      } else if (x < platform.minX || x > platform.maxX || z < platform.minZ || z > platform.maxZ) {
+        continue;
+      }
       const y = platform.topY
-        + (x - platform.minX) * (platform.slopeX || 0)
-        + (z - platform.minZ) * (platform.slopeZ || 0);
+        + (x - (platform.minX ?? x)) * (platform.slopeX || 0)
+        + (z - (platform.minZ ?? z)) * (platform.slopeZ || 0);
       if (Number.isFinite(y) && y > best.y) best = { y, platform };
     }
     return best;
@@ -82,36 +86,35 @@ export class PlayerPhysics {
 
     const wasGrounded = this.ground;
     const previousY = this.y;
+    this.buf = Math.max(0, this.buf - dt);
+    if (this.buf > 0 && (this.ground || this.coy > 0)) {
+      this.vy = 9.2; this.ground = false; this.coy = 0; this.buf = 0; this.ev = 'j';
+    }
+    this.vy -= 26 * dt;
+    this.y += this.vy * dt;
+
     const terrain = this.terrain;
     const bx = terrain.boundX, bz = terrain.boundZ;
     const oldX = this.x, oldZ = this.z;
     const nextX = clamp(oldX + this.vx * dt, -bx, bx);
     const nextZ = clamp(oldZ + this.vz * dt, -bz, bz);
-
-    // Axis-separated resolution keeps tangential movement instead of stopping
-    // the whole character when one axis meets an obstacle.
-    const xResolved = this._resolveCircles(nextX, oldZ, colliders);
-    const zResolved = this._resolveCircles(xResolved.x, nextZ, colliders);
+    const feetY = Math.max(previousY, this.y);
+    // Axis-separated collision lets the bear slide around solid objects.
+    const xResolved = this._resolveCircles(nextX, oldZ, colliders, feetY);
+    const zResolved = this._resolveCircles(xResolved.x, nextZ, colliders, feetY);
     this.x = clamp(zResolved.x, -bx, bx);
     this.z = clamp(zResolved.z, -bz, bz);
     if (Math.abs(this.x - nextX) > .001) this.vx = 0;
     if (Math.abs(this.z - nextZ) > .001) this.vz = 0;
 
-    this.buf = Math.max(0, this.buf - dt);
-    if (this.buf > 0 && (this.ground || this.coy > 0)) {
-      this.vy = 9.2; this.ground = false; this.coy = 0; this.buf = 0; this.ev = 'j';
-    }
-
-    this.vy -= 26 * dt;
-    this.y += this.vy * dt;
     const terrainY = terrain.height(this.x, this.z);
     const surface = this._surfaceAt(this.x, this.z, platforms, terrainY);
-    const risingSurface = surface.y > terrainY + .04;
-    const crossedTop = risingSurface && this.vy <= 0
+    const raisedSurface = surface.y > terrainY + .04;
+    const crossedTop = raisedSurface && this.vy <= 0
       && previousY >= surface.y - .22 && this.y <= surface.y + .12;
-    const steppedOnto = risingSurface && wasGrounded && previousY >= terrainY - .12
+    const steppedOnto = raisedSurface && wasGrounded && previousY >= terrainY - .12
       && surface.y - terrainY <= .62;
-    const canStayOn = risingSurface && wasGrounded && this.vy <= 0
+    const canStayOn = raisedSurface && wasGrounded && this.vy <= 0
       && previousY >= surface.y - .24 && this.y >= surface.y - .3;
     const landingY = (crossedTop || steppedOnto || canStayOn) ? surface.y : terrainY;
 
