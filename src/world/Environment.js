@@ -59,7 +59,7 @@ export class Environment {
     for (let i = 0; i < N; i++) {
       let x, z;
       do { x = (rng() - .5) * 190; z = (rng() - .5) * 190; }
-      while (Math.hypot(x, z) < 10 || Math.hypot(x - 24, z + 18) < 10 || Math.hypot(x + 42, z - 42) < 17);
+      while (Math.hypot(x, z) < 10 || Math.hypot(x - 24, z + 18) < 10 || Math.hypot(x + 42, z - 42) < 17 || (Math.abs(x + 22) < 18 && Math.abs(z) < 15) || (Math.abs(x - 24) < 13 && Math.abs(z + 18) < 4));
       const s = .8 + rng() * 1.1, y = terrain.height(x, z), r = rng() * 6;
       dum.rotation.set(0, r, 0);
       dum.scale.setScalar(s);
@@ -151,7 +151,7 @@ export class Environment {
     for (let i = 0; i < N; i++) {
       let x, z;
       do { x = (rng() - .5) * 180; z = (rng() - .5) * 180; }
-      while (Math.hypot(x, z) < 3 || Math.hypot(x - 24, z + 18) < 9);
+      while (Math.hypot(x, z) < 3 || Math.hypot(x - 24, z + 18) < 9 || (Math.abs(x + 22) < 17 && Math.abs(z) < 14) || (Math.abs(x - 24) < 12 && Math.abs(z + 18) < 3.5));
       dum.rotation.set(0, 0, 0);
       dum.scale.setScalar(.7 + rng() * .8);
       dum.position.set(x, terrain.height(x, z) + .2, z);
@@ -192,7 +192,7 @@ export class Environment {
     for (let i = 0; i < N; i++) {
       let x, z;
       do { x = (rng() - .5) * 190; z = (rng() - .5) * 190; }
-      while (Math.hypot(x - 24, z + 18) < 9.5);
+      while (Math.hypot(x - 24, z + 18) < 9.5 || (Math.abs(x + 22) < 17 && Math.abs(z) < 14) || (Math.abs(x - 24) < 12 && Math.abs(z + 18) < 3.5));
       dum.rotation.set(0, rng() * 6, 0);
       dum.scale.set(1, .7 + rng() * .9, 1);
       dum.position.set(x, terrain.height(x, z), z);
@@ -209,8 +209,10 @@ export class Environment {
     canvas.width = canvas.height = 128;
     {
       const x = canvas.getContext('2d');
-      x.fillStyle = '#8fd0ec';
+      x.fillStyle = '#5eb5d0';
       x.fillRect(0, 0, 128, 128);
+      x.fillStyle = 'rgba(221,250,255,.18)';
+      for (let row=0; row<8; row++) x.fillRect(0,row*18,128,2);
       x.strokeStyle = 'rgba(255,255,255,.55)';
       x.lineWidth = 2;
       for (let i = 0; i < 10; i++) {
@@ -221,10 +223,12 @@ export class Environment {
     this.waterTexture = new THREE.CanvasTexture(canvas);
     this.waterTexture.wrapS = this.waterTexture.wrapT = THREE.RepeatWrapping;
     this.waterTexture.repeat.set(5, 5);
-    this.water = new THREE.Mesh(new THREE.CircleGeometry(9.5, 48),
-      new THREE.MeshStandardMaterial({ map: this.waterTexture, transparent: true, opacity: .86, roughness: .15 }));
+    this.water = new THREE.Mesh(new THREE.CircleGeometry(9.5, 72),
+      new THREE.MeshStandardMaterial({ map: this.waterTexture, color: 0xb4e9f3, transparent: true, opacity: .92, roughness: .12, metalness: .08 }));
     this.water.rotation.x = -Math.PI / 2;
+    this.water.scale.set(1.12,.82,1);
     this.water.position.set(24, terrain.height(24, -18) + 1.4, -18);
+    this.water.name = 'forest-pond-water';
     scene.add(this.water);
   }
 

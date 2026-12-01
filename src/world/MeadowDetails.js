@@ -12,6 +12,7 @@ export class MeadowDetails {
     this.ripples = [];
     this.glints = [];
     this.colliders = [];
+    this.platforms = [];
     this.seed = 0x43dfe6a1;
 
     this._buildGroundSurface();
@@ -19,8 +20,11 @@ export class MeadowDetails {
     this._buildRocks();
     this._buildFlowerPatches();
     this._buildPondDetails();
+    this._buildPondStream();
     this._buildForestFloor();
     this._buildCabin();
+    this._buildHouseGarden();
+    this._buildBridgeAndPlatforms();
     this._buildButterflies();
   }
 
@@ -168,6 +172,8 @@ export class MeadowDetails {
       } while (tries < 40 && (
         Math.hypot(x, z) < 13 ||
         Math.hypot(x - 24, z + 18) < 13 ||
+        (Math.abs(x + 22) < 18 && Math.abs(z) < 15) ||
+        (Math.abs(x - 24) < 13 && Math.abs(z + 18) < 4) ||
         this._pathDistance(x, z) < 4.1
       ));
       const scale = .38 + this.random() * .9;
@@ -217,6 +223,8 @@ export class MeadowDetails {
       } while (tries < 40 && (
         Math.hypot(x, z) < 10 ||
         Math.hypot(x - 24, z + 18) < 12 ||
+        (Math.abs(x + 22) < 17 && Math.abs(z) < 14) ||
+        (Math.abs(x - 24) < 12 && Math.abs(z + 18) < 3.5) ||
         this._pathDistance(x, z) < 3.2
       ));
 
@@ -265,6 +273,19 @@ export class MeadowDetails {
   _buildPondDetails() {
     const pondX = 24, pondZ = -18;
     const waterY = this.terrain.height(pondX, pondZ) + 1.43;
+    const shore = new THREE.Mesh(new THREE.RingGeometry(.91,1.08,72),
+      new THREE.MeshStandardMaterial({color:0x9a9279,roughness:.98,side:THREE.DoubleSide}));
+    shore.rotation.x=-Math.PI/2;shore.scale.set(10.55,7.85,1);
+    shore.position.set(pondX,waterY-.12,pondZ);
+    shore.name='pond-natural-stone-shore';this._add(shore);
+    for(let i=0;i<30;i++){
+      const a=i*Math.PI*2/30,rx=10.1+(i%3)*.25,rz=7.35+(i%4)*.18;
+      const x=pondX+Math.cos(a)*rx,z=pondZ+Math.sin(a)*rz,size=.35+(i%4)*.12;
+      const rock=new THREE.Mesh(new THREE.IcosahedronGeometry(size,1),
+        new THREE.MeshStandardMaterial({color:i%2?0x9b9a8a:0xb1a58e,roughness:.98,flatShading:true}));
+      rock.position.set(x,this.terrain.height(x,z)+size*.25,z);
+      rock.scale.y=.58;rock.castShadow=true;rock.name='pond-shore-rock';this._add(rock);
+    }
     const padCount = 11;
     this.lilyPads = new THREE.InstancedMesh(
       new THREE.CircleGeometry(.58, 12),
@@ -315,6 +336,41 @@ export class MeadowDetails {
     }
   }
 
+
+  _buildPondStream() {
+    // A narrow clear-water outlet leaves the pond and winds west through the meadow.
+    const centers=[[14,-18],[11,-17.7],[8,-17],[5,-16.2],[2,-15.6],[-2,-15.2]];
+    const positions=[],indices=[];
+    for(let i=0;i<centers.length;i++){
+      const prev=centers[Math.max(0,i-1)],next=centers[Math.min(centers.length-1,i+1)];
+      const dx=next[0]-prev[0],dz=next[1]-prev[1],len=Math.hypot(dx,dz)||1;
+      const nx=-dz/len,nz=dx/len,[x,z]=centers[i];
+      const y=i===0?this.terrain.height(24,-18)+1.38:this.terrain.height(x,z)+.18;
+      const halfWidth=1.05+(i===0?.2:0);
+      positions.push(x+nx*halfWidth,y,z+nz*halfWidth,x-nx*halfWidth,y,z-nz*halfWidth);
+      if(i<centers.length-1){const a=i*2,b=a+1,c=a+2,d=a+3;indices.push(a,b,c,b,d,c);}
+    }
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(positions),3));
+    geometry.setIndex(indices);geometry.computeVertexNormals();
+    this.stream=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({
+      color:0x79cde1,roughness:.16,metalness:.04,transparent:true,opacity:.9,side:THREE.DoubleSide
+    }));
+    this.stream.name='meadow-pond-outlet-stream';this.stream.receiveShadow=true;this._add(this.stream);
+    const fall=new THREE.Mesh(new THREE.PlaneGeometry(2.45,.28),new THREE.MeshBasicMaterial({
+      color:0xbceef5,transparent:true,opacity:.62,side:THREE.DoubleSide,depthWrite:false
+    }));
+    fall.rotation.y=Math.PI/2;
+    fall.position.set(14.1,this.terrain.height(24,-18)+1.29,-18);
+    fall.name='pond-outlet-waterfall';this._add(fall);
+    for(let i=0;i<10;i++){
+      const [x,z]=centers[Math.min(centers.length-1,1+Math.floor(i*.48))];
+      const side=i%2?1:-1,rock=new THREE.Mesh(new THREE.IcosahedronGeometry(.28+(i%3)*.1,1),
+        new THREE.MeshStandardMaterial({color:i%2?0x999785:0xb4a991,roughness:.98,flatShading:true}));
+      rock.position.set(x+side*1.28,this.terrain.height(x,z)+.2,z);rock.scale.y=.6;rock.castShadow=true;
+      rock.name='stream-bank-rock';this._add(rock);
+    }
+  }
 
   _buildSmallPonds() {
     const sites = [{ x: -39, z: 12, rx: 5.2, rz: 3.8 }, { x: 57, z: 39, rx: 4.1, rz: 3.1 }];
@@ -406,36 +462,126 @@ export class MeadowDetails {
 
   _buildCabin() {
     const cabin = new THREE.Group(); cabin.name = 'bear-friend-forest-cabin';
-    const wood = new THREE.MeshStandardMaterial({ color: 0x8b5e42, roughness: .96 });
-    const trim = new THREE.MeshStandardMaterial({ color: 0xc08a60, roughness: .9 });
-    const cream = new THREE.MeshStandardMaterial({ color: 0xf3dfc3, roughness: .9 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x59483d, roughness: 1 });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x392d28, roughness: .9 });
-    const bx = -42, bz = 42, ground = this.terrain.height(bx, bz);
-    const addBox = (w, h, d, material, x, y, z, rx = 0, ry = 0, rz = 0) => {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-      mesh.position.set(x, y, z); mesh.rotation.set(rx, ry, rz); mesh.castShadow = mesh.receiveShadow = true; cabin.add(mesh); return mesh;
+    const wood = new THREE.MeshStandardMaterial({color:0x986b50,roughness:.94});
+    const log = new THREE.MeshStandardMaterial({color:0x80543e,roughness:.98});
+    const trim = new THREE.MeshStandardMaterial({color:0xe8c99f,roughness:.88});
+    const roofMat = new THREE.MeshStandardMaterial({color:0x795563,roughness:.96,side:THREE.DoubleSide});
+    const glass = new THREE.MeshStandardMaterial({color:0x9ed8e5,roughness:.22,metalness:.08,transparent:true,opacity:.72});
+    const dark = new THREE.MeshStandardMaterial({color:0x49352f,roughness:.9});
+    const bx=-22,bz=0,ground=this.terrain.height(bx,bz);
+    const box=(w,h,d,material,x,y,z,rx=0,ry=0,rz=0)=>{
+      const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+      mesh.position.set(x,y,z);mesh.rotation.set(rx,ry,rz);mesh.castShadow=mesh.receiveShadow=true;cabin.add(mesh);return mesh;
     };
-    addBox(10, 5.8, .55, wood, 0, 2.9, -4.7);
-    addBox(3.2, 5.8, .55, wood, -3.4, 2.9, 4.7); addBox(3.2, 5.8, .55, wood, 3.4, 2.9, 4.7);
-    addBox(10, .5, .55, wood, 0, 5.55, 4.7); addBox(.55, 5.8, 9.4, wood, -4.7, 2.9, 0); addBox(.55, 5.8, 9.4, wood, 4.7, 2.9, 0);
-    addBox(10.8, .55, 10.8, trim, 0, .05, 0);
-    addBox(6.2, .42, 11.6, roofMat, -2.65, 7.15, 0, 0, 0, -.58); addBox(6.2, .42, 11.6, roofMat, 2.65, 7.15, 0, 0, 0, .58);
-    addBox(1.1, 2.1, .22, dark, 0, 1.55, 4.98);
-    addBox(.18, 2.5, .28, trim, -1.75, 1.3, 4.95); addBox(.18, 2.5, .28, trim, 1.75, 1.3, 4.95);
-    addBox(3.7, .18, 1.4, trim, 0, .35, 5.6); addBox(1.2, .14, 1.4, roofMat, 0, 6.15, -1.8);
-    addBox(1.1, 2.6, 1.1, roofMat, 3.25, 7.5, -2.8);
-    [-3.1, 3.1].forEach((x) => {
-      addBox(1.6, 1.8, .16, cream, x, 3.6, 4.98);
-      addBox(1.3, 1.5, .08, new THREE.MeshBasicMaterial({ color: 0x9bd1df }), x, 3.6, 5.08);
-      addBox(.08, 1.55, .1, trim, x, 3.6, 5.14); addBox(1.35, .08, .1, trim, x, 3.6, 5.14);
+    // Same 28 x 22 footprint as the playable room.
+    box(28.8,.65,22.8,dark,0,.05,0);
+    // Matching wide rear window aligns with the picture window inside the living room.
+    box(8,7,.55,wood,-10,4,-10.8);box(8,7,.55,wood,10,4,-10.8);
+    box(28,2,.55,wood,0,1,-10.8);box(28,.15,.55,wood,0,7.475,-10.8);
+    const backWindow=box(11.6,5.8,.1,glass,0,4.65,-11.12);backWindow.name='forest-house-back-window';
+    box(11.9,.22,.22,trim,0,7.55,-11.18);box(11.9,.22,.22,trim,0,1.75,-11.18);
+    box(.22,5.95,.22,trim,-5.95,4.65,-11.18);box(.22,5.95,.22,trim,5.95,4.65,-11.18);
+    box(.16,5.55,.18,trim,0,4.65,-11.22);box(11.5,.16,.18,trim,0,4.65,-11.22);
+    box(.55,7,22,wood,-13.8,4,0);box(.55,7,22,wood,13.8,4,0);
+    box(11.8,7,.55,wood,-8.1,4,10.8);box(11.8,7,.55,wood,8.1,4,10.8);
+    box(28,.7,.6,trim,0,7.35,10.8);
+    for(const x of [-13.45,13.45]){box(.34,7.2,.72,trim,x,3.9,10.8);box(.34,7.2,.72,trim,x,3.9,-10.8);}
+    for(let i=0;i<13;i++){const x=-12.5+i*2.08;box(.075,6.7,.12,log,x,4,10.53);box(.075,6.7,.12,log,x,4,-10.53);}
+    // Two joined roof planes meet at one straight ridge; no intersecting panels.
+    const roof=(negative)=>{
+      const z=negative?-12.1:12.1;
+      const v=negative?[-14.8,7.55,z,14.8,7.55,z,14.8,12.15,0,-14.8,12.15,0]:
+        [-14.8,12.15,0,14.8,12.15,0,14.8,7.55,z,-14.8,7.55,z];
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(v),3));
+      g.setIndex([0,2,1,0,3,2]);g.computeVertexNormals();
+      const panel=new THREE.Mesh(g,roofMat);panel.castShadow=panel.receiveShadow=true;cabin.add(panel);
+      box(29.8,.34,.42,trim,0,7.5,z);
+    };
+    roof(true);roof(false);box(29.8,.58,.78,log,0,12.12,0);
+    box(29.8,.28,.3,trim,0,7.7,-12.05);box(29.8,.28,.3,trim,0,7.7,12.05);
+    // Front entrance, porch and matching glazed windows.
+    box(3.25,5.2,.24,dark,0,2.65,11.16);
+    box(.2,5.5,.28,trim,-1.72,2.75,11.12);box(.2,5.5,.28,trim,1.72,2.75,11.12);
+    box(3.6,.2,.3,trim,0,5.42,11.12);box(5.4,.32,3.1,roofMat,0,6.1,12.15);
+    box(5.8,.35,3.4,log,0,.22,13.1);
+    for(const x of [-2.45,2.45])box(.28,5.7,.28,trim,x,2.9,13.35);
+    for(const x of [-8.4,8.4]){
+      box(4.2,3.1,.24,trim,x,4.35,11.12);box(3.75,2.65,.1,glass,x,4.35,11.27);
+      box(.12,2.65,.12,trim,x,4.35,11.34);box(3.75,.12,.12,trim,x,4.35,11.34);
+      box(.12,2.65,.12,trim,x-1.85,4.35,11.34);box(.12,2.65,.12,trim,x+1.85,4.35,11.34);
+    }
+    const lamp=new THREE.PointLight(0xffd69a,1.15,15);lamp.position.set(0,4.4,12);cabin.add(lamp);
+    const glow=new THREE.Mesh(new THREE.SphereGeometry(.18,12,8),new THREE.MeshBasicMaterial({color:0xffd68a}));
+    glow.position.set(0,4.4,11.92);cabin.add(glow);
+    cabin.position.set(bx,ground,bz);this._add(cabin);this.cabin=cabin;
+    this.colliders.push({x:bx-14.4,z:bz,r:1.05},{x:bx+14.4,z:bz,r:1.05},{x:bx,z:bz-11.4,r:1.05},
+      {x:bx-8,z:bz+11.4,r:1.05},{x:bx+8,z:bz+11.4,r:1.05});
+    this.platforms.push({minX:bx-2.9,maxX:bx+2.9,minZ:bz+11.65,maxZ:bz+14.8,topY:ground+.42});
+  }
+
+  _buildHouseGarden() {
+    const colors=[0xff9fc2,0xd8c5f5,0xffdf83,0xb8e5ef];
+    const names=['streak-rose','streak-lavender','streak-sunflower','streak-sky'];
+    const bedMat=new THREE.MeshStandardMaterial({color:0x76553f,roughness:1});
+    const rimMat=new THREE.MeshStandardMaterial({color:0xd6b58d,roughness:1});
+    const stemMat=new THREE.MeshStandardMaterial({color:0x668f55,roughness:1});
+    const leafMat=new THREE.MeshStandardMaterial({color:0x83ad6b,roughness:1});
+    [-32,-27,-17,-12].forEach((cx,type)=>{
+      const bed=new THREE.Mesh(new THREE.CylinderGeometry(1.85,1.95,.16,32),bedMat);
+      bed.scale.z=.72;bed.position.set(cx,this.terrain.height(cx,15.8)+.08,15.8);bed.receiveShadow=true;bed.name='streak-garden-bed-'+(type+1);this._add(bed);
+      const rim=new THREE.Mesh(new THREE.TorusGeometry(1.82,.09,6,36),rimMat);
+      rim.rotation.x=Math.PI/2;rim.scale.set(1,.72,1);rim.position.set(cx,this.terrain.height(cx,15.8)+.17,15.8);this._add(rim);
+      const petalMat=new THREE.MeshStandardMaterial({color:colors[type],roughness:.72});
+      const centerMat=new THREE.MeshStandardMaterial({color:type===2?0x9a6a3b:0xffe7a2,roughness:.8});
+      for(let i=0;i<9;i++){
+        const a=i*2.399,r=.35+(i%3)*.42,x=cx+Math.cos(a)*r,z=15.8+Math.sin(a)*r*.62,y=this.terrain.height(x,z)+.2;
+        const stem=new THREE.Mesh(new THREE.CylinderGeometry(.025,.04,.42,6),stemMat);stem.position.set(x,y-.02,z);stem.castShadow=true;this._add(stem);
+        const leaf=new THREE.Mesh(new THREE.SphereGeometry(.12,8,6),leafMat);leaf.scale.set(1,.22,.55);leaf.position.set(x+.12,y-.12,z+.04);leaf.rotation.z=.35;this._add(leaf);
+        const petals=new THREE.Group();petals.name=names[type];
+        for(let p=0;p<5;p++){const a2=p*Math.PI*2/5,petal=new THREE.Mesh(new THREE.SphereGeometry(.14,9,7),petalMat);petal.scale.set(.72,.25,1);petal.position.set(Math.cos(a2)*.14,.02,Math.sin(a2)*.14);petals.add(petal);}
+        const center=new THREE.Mesh(new THREE.SphereGeometry(.085,10,8),centerMat);center.position.y=.055;petals.add(center);
+        petals.position.set(x,y+.22,z);petals.castShadow=true;this._add(petals);
+      }
     });
-    const light = new THREE.PointLight(0xffcf82, 1.1, 12); light.position.set(0, 3.3, 5.3); cabin.add(light);
-    const glow = new THREE.Mesh(new THREE.SphereGeometry(.2, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd68a }));
-    glow.position.set(0, 3.25, 5.25); cabin.add(glow);
-    cabin.position.set(bx, ground, bz); this._add(cabin); this.cabin = cabin;
-    this.colliders.push({ x: bx - 5.3, z: bz, r: 1.2 }, { x: bx + 5.3, z: bz, r: 1.2 },
-      { x: bx, z: bz - 5.3, r: 1.2 }, { x: bx, z: bz + 5.3, r: 1.2 });
+  }
+
+  _buildBridgeAndPlatforms() {
+    const timber=new THREE.MeshStandardMaterial({color:0x80543a,roughness:.96});
+    const planks=new THREE.MeshStandardMaterial({color:0xa97850,roughness:.92});
+    const edge=new THREE.MeshStandardMaterial({color:0x63422f,roughness:.98});
+    const bridge=new THREE.Group();bridge.name='walkable-pond-bridge';
+    const px=24,pz=-18,deckY=1.2;
+    const add=(w,h,d,mat,x,y,z,rz=0)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);o.position.set(x,y,z);o.rotation.z=rz;o.castShadow=o.receiveShadow=true;bridge.add(o);return o;};
+    add(18,.34,3.25,timber,24,deckY-.37,pz);
+    for(let i=0;i<25;i++)add(.68,.2,3.05,planks,15.35+i*.72,deckY-.1,pz);
+    for(const z of [pz-1.72,pz+1.72]){
+      add(18,.24,.22,edge,24,deckY+.12,z);
+      for(let i=0;i<7;i++)add(.22,1.05,.22,timber,16+i*2.65,deckY+.65,z);
+    }
+    const west=this.terrain.height(12,pz),slope=(deckY-west)/3;
+    add(3.25,.2,3.05,planks,13.5,(west+deckY)/2-.1,pz,Math.atan(slope));
+    const east=this.terrain.height(36,pz),eastSlope=(east-deckY)/3;
+    add(3.25,.2,3.05,planks,34.5,(deckY+east)/2-.1,pz,Math.atan(eastSlope));
+    for(const x of [16,32])for(const z of [pz-1.25,pz+1.25])add(.34,1.2,.34,timber,x,.55,z);
+    this._add(bridge);this.bridge=bridge;
+    this.platforms.push(
+      {minX:15,maxX:33,minZ:pz-1.58,maxZ:pz+1.58,topY:deckY},
+      {minX:12,maxX:15,minZ:pz-1.5,maxZ:pz+1.5,topY:west,slopeX:slope},
+      {minX:33,maxX:36,minZ:pz-1.5,maxZ:pz+1.5,topY:deckY,slopeX:eastSlope}
+    );
+    const stones=[[-8,14],[-4,11],[0,8],[4,5],[8,2],[12,-1]];
+    stones.forEach(([x,z],i)=>{
+      const y=this.terrain.height(x,z)+.48,s=.9+(i%2)*.12;
+      const stone=new THREE.Mesh(new THREE.CylinderGeometry(s*.92,s,.5,7),new THREE.MeshStandardMaterial({color:i%2?0x9b9889:0xb1a995,roughness:.98,flatShading:true}));
+      stone.position.set(x,y-.25,z);stone.rotation.y=i*.37;stone.castShadow=stone.receiveShadow=true;stone.name='jumpable-stepping-stone';this._add(stone);
+      this.platforms.push({minX:x-s*.9,maxX:x+s*.9,minZ:z-s*.9,maxZ:z+s*.9,topY:y});
+    });
+    [[-5,19],[1,16],[7,13]].forEach(([x,z],i)=>{
+      const y=this.terrain.height(x,z)+.78;
+      const block=new THREE.Mesh(new THREE.BoxGeometry(1.65,.78,1.65),i%2?planks:timber);
+      block.position.set(x,y-.39,z);block.rotation.y=i*.18;block.castShadow=block.receiveShadow=true;block.name='jumpable-wooden-block';this._add(block);
+      this.platforms.push({minX:x-.82,maxX:x+.82,minZ:z-.82,maxZ:z+.82,topY:y});
+    });
   }
 
   _buildButterflies() {
