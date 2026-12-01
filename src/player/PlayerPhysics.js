@@ -1,8 +1,7 @@
 import { clamp } from '../core/util.js';
 
-// The player's simulation state and fixed-step movement: camera-relative
-// acceleration, room prop collisions, jump buffering + coyote time, gravity,
-// ground snapping and facing. (A small built-in controller, not Rapier.)
+// Small deterministic character controller. Obstacles are circles on XZ;
+// walkable surfaces are explicit rectangles with a flat or linear top plane.
 export class PlayerPhysics {
   constructor(terrain) {
     this.terrain = terrain;
@@ -10,60 +9,125 @@ export class PlayerPhysics {
     this.vx = 0; this.vz = 0; this.vy = 0;
     this.ground = true;
     this.face = Math.PI;
-    this.coy = 0;
-    this.buf = 0;
-    this.sq = 0;
+    this.coy = 0; this.buf = 0; this.sq = 0;
     this.px = 0; this.py = 0; this.pz = 0; this.pf = 0;
     this.ev = null;
   }
 
-  bufferJump() { this.buf = .12; }
+  bufferJump() { this.buf = .14; }
   snapshot() { this.px = this.x; this.py = this.y; this.pz = this.z; this.pf = this.face; }
 
   resetTo(x, z) {
     this.x = x; this.z = z; this.y = this.terrain.height(x, z);
     this.vx = this.vz = this.vy = 0;
+    this.ground = true; this.coy = 0; this.buf = 0;
     this.snapshot();
   }
 
-  step(dt, input, yaw, colliders, platforms = []) {
-    const mx=input.mx,mz=input.mz,run=input.run;
-    const len=Math.hypot(mx,mz),mag=Math.min(1,len),sn=Math.sin(yaw),cs=Math.cos(yaw);
-    let tx=0,tz=0;
-    if(len>.05){const wx=(cs*mx+sn*mz)/len,wz=(-sn*mx+cs*mz)/len,sp=(run?9:5.2)*mag;tx=wx*sp;tz=wz*sp;}
-    const ac=this.ground?(len>.05?40:48):14,dx=tx-this.vx,dz=tz-this.vz,d=Math.hypot(dx,dz),m=ac*dt;
-    if(d<=m){this.vx=tx;this.vz=tz;}else{this.vx+=dx/d*m;this.vz+=dz/d*m;}
-    const wasGrounded=this.ground,previousY=this.y;
-    const bx=this.terrain.boundX,bz=this.terrain.boundZ;
-    this.x=clamp(this.x+this.vx*dt,-bx,bx);this.z=clamp(this.z+this.vz*dt,-bz,bz);
-    if(colliders&&colliders.length){
-      for(const o of colliders){const ox=this.x-o.x,oz=this.z-o.z,od=Math.hypot(ox,oz),mr=o.r+.55;
-        if(od<mr&&od>0){this.x=o.x+ox/od*mr;this.z=o.z+oz/od*mr;}}
-    }
-    this.buf=Math.max(0,this.buf-dt);
-    if(this.buf>0&&(this.ground||this.coy>0)){this.vy=9.2;this.ground=false;this.coy=0;this.buf=0;this.ev='j';}
-    this.vy-=26*dt;this.y+=this.vy*dt;
-    const terrainY=this.terrain.height(this.x,this.z);
-    let landingY=terrainY;
-    if(this.vy<=0&&platforms&&platforms.length){
-      let best=terrainY;
-      for(const platform of platforms){
-        if(this.x<platform.minX||this.x>platform.maxX||this.z<platform.minZ||this.z>platform.maxZ)continue;
-        const surface=platform.topY+(this.x-platform.minX)*(platform.slopeX||0)+(this.z-platform.minZ)*(platform.slopeZ||0);
-        if(surface<terrainY-.12||surface<=best)continue;
-        const crossed=previousY>=surface-.24&&this.y<=surface+.12;
-        const stepUp=wasGrounded&&previousY>=terrainY-.12&&surface-terrainY<=.58;
-        if(crossed||stepUp)best=surface;
+  _resolveCircles(x, z, colliders, radius = .48) {
+    // Multiple passes prevent one obstacle push from leaving the player inside
+    // a neighbour and provide stable sliding around clusters.
+    for (let pass = 0; pass < 3; pass++) {
+      let changed = false;
+      for (const obstacle of colliders || []) {
+        if (!obstacle || !Number.isFinite(obstacle.x) || !Number.isFinite(obstacle.z)) continue;
+        const dx = x - obstacle.x, dz = z - obstacle.z;
+        const distance = Math.hypot(dx, dz);
+        const minimum = Math.max(0, Number(obstacle.r) || 0) + radius;
+        if (distance >= minimum) continue;
+        if (distance < 1e-5) {
+          // Deterministic escape direction for a centre-overlap.
+          x += radius + (Number(obstacle.r) || 0);
+          changed = true;
+        } else {
+          const push = (minimum - distance) / distance;
+          x += dx * push;
+          z += dz * push;
+          changed = true;
+        }
       }
-      landingY=best;
+      if (!changed) break;
     }
-    if(this.y<=landingY||(this.ground&&this.vy<=0&&this.y-landingY<.3)){
-      if(!this.ground&&this.vy<-5){this.sq=Math.min(.35,-this.vy*.025);this.ev='l';}
-      this.y=landingY;this.vy=0;this.ground=true;this.coy=.1;
-    }else{this.ground=false;this.coy=Math.max(0,this.coy-dt);}
-    if(Math.hypot(this.vx,this.vz)>.4){
-      const t=Math.atan2(this.vx,this.vz);let df=t-this.face;df=Math.atan2(Math.sin(df),Math.cos(df));
-      this.face+=df*(1-Math.exp(-14*dt));
+    return { x, z };
+  }
+
+  _surfaceAt(x, z, platforms, terrainY) {
+    let best = { y: terrainY, platform: null };
+    for (const platform of platforms || []) {
+      if (x < platform.minX || x > platform.maxX || z < platform.minZ || z > platform.maxZ) continue;
+      const y = platform.topY
+        + (x - platform.minX) * (platform.slopeX || 0)
+        + (z - platform.minZ) * (platform.slopeZ || 0);
+      if (Number.isFinite(y) && y > best.y) best = { y, platform };
+    }
+    return best;
+  }
+
+  step(dt, input, yaw, colliders, platforms = []) {
+    const mx = input.mx, mz = input.mz, run = input.run;
+    const length = Math.hypot(mx, mz), magnitude = Math.min(1, length);
+    const sn = Math.sin(yaw), cs = Math.cos(yaw);
+    let targetX = 0, targetZ = 0;
+    if (length > .05) {
+      const wx = (cs * mx + sn * mz) / length;
+      const wz = (-sn * mx + cs * mz) / length;
+      const speed = (run ? 9 : 5.2) * magnitude;
+      targetX = wx * speed; targetZ = wz * speed;
+    }
+    const acceleration = this.ground ? (length > .05 ? 40 : 48) : 14;
+    const dx = targetX - this.vx, dz = targetZ - this.vz;
+    const difference = Math.hypot(dx, dz), maxChange = acceleration * dt;
+    if (difference <= maxChange) { this.vx = targetX; this.vz = targetZ; }
+    else if (difference > 0) { this.vx += dx / difference * maxChange; this.vz += dz / difference * maxChange; }
+
+    const wasGrounded = this.ground;
+    const previousY = this.y;
+    const terrain = this.terrain;
+    const bx = terrain.boundX, bz = terrain.boundZ;
+    const oldX = this.x, oldZ = this.z;
+    const nextX = clamp(oldX + this.vx * dt, -bx, bx);
+    const nextZ = clamp(oldZ + this.vz * dt, -bz, bz);
+
+    // Axis-separated resolution keeps tangential movement instead of stopping
+    // the whole character when one axis meets an obstacle.
+    const xResolved = this._resolveCircles(nextX, oldZ, colliders);
+    const zResolved = this._resolveCircles(xResolved.x, nextZ, colliders);
+    this.x = clamp(zResolved.x, -bx, bx);
+    this.z = clamp(zResolved.z, -bz, bz);
+    if (Math.abs(this.x - nextX) > .001) this.vx = 0;
+    if (Math.abs(this.z - nextZ) > .001) this.vz = 0;
+
+    this.buf = Math.max(0, this.buf - dt);
+    if (this.buf > 0 && (this.ground || this.coy > 0)) {
+      this.vy = 9.2; this.ground = false; this.coy = 0; this.buf = 0; this.ev = 'j';
+    }
+
+    this.vy -= 26 * dt;
+    this.y += this.vy * dt;
+    const terrainY = terrain.height(this.x, this.z);
+    const surface = this._surfaceAt(this.x, this.z, platforms, terrainY);
+    const risingSurface = surface.y > terrainY + .04;
+    const crossedTop = risingSurface && this.vy <= 0
+      && previousY >= surface.y - .22 && this.y <= surface.y + .12;
+    const steppedOnto = risingSurface && wasGrounded && previousY >= terrainY - .12
+      && surface.y - terrainY <= .62;
+    const canStayOn = risingSurface && wasGrounded && this.vy <= 0
+      && previousY >= surface.y - .24 && this.y >= surface.y - .3;
+    const landingY = (crossedTop || steppedOnto || canStayOn) ? surface.y : terrainY;
+
+    if (this.y <= landingY || (this.ground && this.vy <= 0 && this.y - landingY < .3)) {
+      if (!this.ground && this.vy < -5) { this.sq = Math.min(.35, -this.vy * .025); this.ev = 'l'; }
+      this.y = landingY; this.vy = 0; this.ground = true; this.coy = .1;
+    } else {
+      this.ground = false;
+      this.coy = Math.max(0, this.coy - dt);
+    }
+
+    if (Math.hypot(this.vx, this.vz) > .4) {
+      const targetFace = Math.atan2(this.vx, this.vz);
+      let delta = targetFace - this.face;
+      delta = Math.atan2(Math.sin(delta), Math.cos(delta));
+      this.face += delta * (1 - Math.exp(-14 * dt));
     }
   }
 }
