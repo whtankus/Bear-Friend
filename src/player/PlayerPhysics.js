@@ -26,47 +26,44 @@ export class PlayerPhysics {
     this.snapshot();
   }
 
-  step(dt, input, yaw, colliders) {
-    const mode = this.terrain.mode;
-    const mx = input.mx, mz = input.mz, run = input.run;
-    const len = Math.hypot(mx, mz), mag = Math.min(1, len);
-    const sn = Math.sin(yaw), cs = Math.cos(yaw);
-    let tx = 0, tz = 0;
-    if (len > .05) {
-      const wx = (cs * mx + sn * mz) / len, wz = (-sn * mx + cs * mz) / len, sp = (run ? 9 : 5.2) * mag;
-      tx = wx * sp;
-      tz = wz * sp;
+  step(dt, input, yaw, colliders, platforms = []) {
+    const mx=input.mx,mz=input.mz,run=input.run;
+    const len=Math.hypot(mx,mz),mag=Math.min(1,len),sn=Math.sin(yaw),cs=Math.cos(yaw);
+    let tx=0,tz=0;
+    if(len>.05){const wx=(cs*mx+sn*mz)/len,wz=(-sn*mx+cs*mz)/len,sp=(run?9:5.2)*mag;tx=wx*sp;tz=wz*sp;}
+    const ac=this.ground?(len>.05?40:48):14,dx=tx-this.vx,dz=tz-this.vz,d=Math.hypot(dx,dz),m=ac*dt;
+    if(d<=m){this.vx=tx;this.vz=tz;}else{this.vx+=dx/d*m;this.vz+=dz/d*m;}
+    const wasGrounded=this.ground,previousY=this.y;
+    const bx=this.terrain.boundX,bz=this.terrain.boundZ;
+    this.x=clamp(this.x+this.vx*dt,-bx,bx);this.z=clamp(this.z+this.vz*dt,-bz,bz);
+    if(colliders&&colliders.length){
+      for(const o of colliders){const ox=this.x-o.x,oz=this.z-o.z,od=Math.hypot(ox,oz),mr=o.r+.55;
+        if(od<mr&&od>0){this.x=o.x+ox/od*mr;this.z=o.z+oz/od*mr;}}
     }
-    const ac = this.ground ? (len > .05 ? 40 : 48) : 14, dx = tx - this.vx, dz = tz - this.vz, d = Math.hypot(dx, dz), m = ac * dt;
-    if (d <= m) { this.vx = tx; this.vz = tz; } else { this.vx += dx / d * m; this.vz += dz / d * m; }
-    const bx = this.terrain.boundX, bz = this.terrain.boundZ;
-    this.x = clamp(this.x + this.vx * dt, -bx, bx);
-    this.z = clamp(this.z + this.vz * dt, -bz, bz);
-    if (colliders && colliders.length) {
-      for (const o of colliders) {
-        const ox = this.x - o.x, oz = this.z - o.z, od = Math.hypot(ox, oz), mr = o.r + .55;
-        if (od < mr && od > 0) { this.x = o.x + ox / od * mr; this.z = o.z + oz / od * mr; }
+    this.buf=Math.max(0,this.buf-dt);
+    if(this.buf>0&&(this.ground||this.coy>0)){this.vy=9.2;this.ground=false;this.coy=0;this.buf=0;this.ev='j';}
+    this.vy-=26*dt;this.y+=this.vy*dt;
+    const terrainY=this.terrain.height(this.x,this.z);
+    let landingY=terrainY;
+    if(this.vy<=0&&platforms&&platforms.length){
+      let best=terrainY;
+      for(const platform of platforms){
+        if(this.x<platform.minX||this.x>platform.maxX||this.z<platform.minZ||this.z>platform.maxZ)continue;
+        const surface=platform.topY+(this.x-platform.minX)*(platform.slopeX||0)+(this.z-platform.minZ)*(platform.slopeZ||0);
+        if(surface<terrainY-.12||surface<=best)continue;
+        const crossed=previousY>=surface-.24&&this.y<=surface+.12;
+        const stepUp=wasGrounded&&previousY>=terrainY-.12&&surface-terrainY<=.58;
+        if(crossed||stepUp)best=surface;
       }
+      landingY=best;
     }
-    this.buf = Math.max(0, this.buf - dt);
-    if (this.buf > 0 && (this.ground || this.coy > 0)) {
-      this.vy = 9.2; this.ground = false; this.coy = 0; this.buf = 0; this.ev = 'j';
-    }
-    this.vy -= 26 * dt;
-    this.y += this.vy * dt;
-    const g = this.terrain.height(this.x, this.z);
-    if (this.y <= g || (this.ground && this.vy <= 0 && this.y - g < .3)) {
-      if (!this.ground && this.vy < -5) { this.sq = Math.min(.35, -this.vy * .025); this.ev = 'l'; }
-      this.y = g; this.vy = 0; this.ground = true; this.coy = .1;
-    } else {
-      this.ground = false;
-      this.coy = Math.max(0, this.coy - dt);
-    }
-    if (Math.hypot(this.vx, this.vz) > .4) {
-      const t = Math.atan2(this.vx, this.vz);
-      let df = t - this.face;
-      df = Math.atan2(Math.sin(df), Math.cos(df));
-      this.face += df * (1 - Math.exp(-14 * dt));
+    if(this.y<=landingY||(this.ground&&this.vy<=0&&this.y-landingY<.3)){
+      if(!this.ground&&this.vy<-5){this.sq=Math.min(.35,-this.vy*.025);this.ev='l';}
+      this.y=landingY;this.vy=0;this.ground=true;this.coy=.1;
+    }else{this.ground=false;this.coy=Math.max(0,this.coy-dt);}
+    if(Math.hypot(this.vx,this.vz)>.4){
+      const t=Math.atan2(this.vx,this.vz);let df=t-this.face;df=Math.atan2(Math.sin(df),Math.cos(df));
+      this.face+=df*(1-Math.exp(-14*dt));
     }
   }
 }
