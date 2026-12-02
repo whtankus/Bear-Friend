@@ -675,8 +675,7 @@ export class MeadowDetails {
   // occasional short leaps. This is visual-only: it does not alter terrain,
   // collision, water height, or the shared world RNG.
   _buildPondFish() {
-    // Keep the fish clearly above the waterline: small underwater models were
-    // technically present but almost impossible to see from the normal camera.
+    // Larger, brightly coloured fish sit visibly at the pond surface.
     const waterY = this.terrain.height(24, -18) + 1.43;
     const bodyGeometry = new THREE.SphereGeometry(1, 18, 12);
     const tailGeometry = new THREE.ConeGeometry(.34, .68, 7);
@@ -732,7 +731,6 @@ export class MeadowDetails {
       const baseX = 24 + Math.cos(angle) * radius;
       const baseZ = -18 + Math.sin(angle) * radius * .62;
       fish.userData = { baseX, baseZ, waterY, angle, phase: i * .37, tail };
-      // Lift the entire silhouette above the surface so it is visible from the normal camera.
       fish.position.set(baseX, waterY + .52, baseZ);
       fish.rotation.y = angle + Math.PI / 2;
       fish.renderOrder = 2;
@@ -741,3 +739,39 @@ export class MeadowDetails {
     }
   }
 
+  update(dt, time) {
+    this.ripples.forEach((ring, i) => {
+      const phase = (time * .14 + i / this.ripples.length) % 1;
+      const scale = .8 + phase * 3.2;
+      ring.scale.set(scale, scale, scale);
+      ring.material.opacity = .22 * (1 - phase);
+    });
+    this.glints.forEach((glint, i) => {
+      glint.material.opacity = .09 + .07 * (.5 + .5 * Math.sin(time * 1.3 + i));
+      glint.position.x += Math.sin(time * .4 + i) * dt * .025;
+    });
+    this.fish.forEach((fish) => {
+      const u = fish.userData;
+      const cycle = (time * .22 + u.phase) % 1;
+      const leap = cycle > .72 && cycle < .98
+        ? Math.sin(((cycle - .72) / .26) * Math.PI) : 0;
+      const swim = time * .42 + u.angle;
+      fish.position.x = u.baseX + Math.sin(swim) * .42;
+      fish.position.z = u.baseZ + Math.cos(swim * .83) * .28;
+      fish.position.y = u.waterY + .12 + leap * 1.35;
+      fish.rotation.y = Math.atan2(Math.cos(swim) * .42, -Math.sin(swim * .83) * .23);
+      fish.rotation.z = leap * .72;
+      u.tail.rotation.x = Math.sin(time * 8 + u.phase * 9) * .34;
+    });
+    this.butterflies.forEach((group) => {
+      const phase = group.userData.phase;
+      group.position.x = group.userData.baseX + Math.sin(time * .45 + phase) * .65;
+      group.position.z = group.userData.baseZ + Math.cos(time * .38 + phase) * .5;
+      group.position.y = group.userData.baseY + Math.sin(time * 1.6 + phase) * .22;
+      group.rotation.y = Math.sin(time * .35 + phase) * .6;
+      const flap = Math.sin(time * 18 + phase) * .72;
+      group.userData.leftWing.rotation.z = flap;
+      group.userData.rightWing.rotation.z = -flap;
+    });
+  }
+}
