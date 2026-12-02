@@ -1,0 +1,642 @@
+import * as THREE from 'three';
+import { addSway } from './Environment.js';
+
+export const CABIN = { x: -42, z: 42 };
+export const CAMPFIRE = { x: -18, z: 4 };
+const POND = { x: 24, z: -18 };
+const SMALL_PONDS = [{ x: -39, z: 12, rx: 5.2, rz: 3.8 }, { x: 57, z: 39, rx: 4.1, rz: 3.1 }];
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+// Everything that makes the meadow feel connected and alive on top of the base world:
+// a home with a real front door linked by dirt paths to the meadow and the bridge, a
+// garden around it, pine / birch / cherry-blossom trees and berry bushes, a pond dock,
+// jumping fish and ripples. It owns its own seeded random stream so it can never
+// reshuffle the base world's layout.
+export class WorldExtras {
+  constructor(game) {
+    this.game = game;
+    this.scene = game.scene;
+    this.terrain = game.terrain;
+    this.environment = game.environment;
+    this.life = game.meadowLife;
+    this.details = game.environment.details;
+    this.objects = [];
+    this.colliders = [];
+    this.surfaces = [];
+    this.pathLines = [];
+    this.placed = [];
+    this.seats = [];
+    this.berryBushes = [];
+    this.seed = 0x5eed1234;
+    this.water = null;
+    this.doorPos = { x: CABIN.x, z: CABIN.z + 5.6 };
+    this.spawn = { x: CABIN.x, z: CABIN.z + 8.8, face: 0 };
+    this.mailboxPos = { x: -34.6, z: 49.5 };
+    this._rippleT = 0;
+    this._emberT = 0;
+    this._zero = new THREE.Object3D();
+    this._zero.position.set(0, -50, 0);
+    this._zero.scale.setScalar(0);
+    this._zero.updateMatrix();
+    this.pondY = this.terrain.baseHeight(POND.x, POND.z) + 1.4;
+    this.lanternMaterial = new THREE.MeshStandardMaterial({ color: 0xffe4a8, emissive: 0xffb84d, emissiveIntensity: .35 });
+
+    this._buildPaths();
+    this._clearBuildAreas();
+    this._buildCabinGarden();
+    this._buildDock();
+    this._buildTrees();
+    this._buildBushes();
+    this._buildCampfire();
+    this._buildFishAndRipples();
+    this._buildSmoke();
+  }
+
+  random() { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0; return this.seed / 4294967296; }
+  _add(o) { this.scene.add(o); this.objects.push(o); return o; }
+
+  // ---- helpers ------------------------------------------------------------------------
+  _pathDist(x, z) {
+    let best = Infinity;
+    for (const line of this.pathLines) {
+      for (let i = 0; i < line.length - 1; i++) {
+        const a = line[i], b = line[i + 1], dx = b[0] - a[0], dz = b[1] - a[1];
+        const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+        best = Math.min(best, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t));
+      }
+    }
+    return best;
+  }
+
+  _smooth(points) {
+    const out = [], cm = (p0, p1, p2, p3, t) => .5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
+    for (let i = 0; i < points.length - 1; i++) {
+      const p0 = points[Math.max(0, i - 1)], p1 = points[i], p2 = points[i + 1], p3 = points[Math.min(points.length - 1, i + 2)];
+      for (let j = 0; j < 8; j++) { const t = j / 8; out.push([cm(p0[0], p1[0], p2[0], p3[0], t), cm(p0[1], p1[1], p2[1], p3[1], t)]); }
+    }
+    out.push(points[points.length - 1]);
+    return out;
+  }
+
+  _ribbon(points, halfWidth, name) {
+    const c = this._smooth(points), pos = [], uv = [], idx = [];
+    for (let i = 0; i < c.length; i++) {
+      const a = c[Math.max(0, i - 1)], b = c[Math.min(c.length - 1, i + 1)];
+      const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1, sx = -dz / len, sz = dx / len;
+      for (const side of [-1, 1]) {
+        const x = c[i][0] + sx * halfWidth * side, z = c[i][1] + sz * halfWidth * side;
+        pos.push(x, this.terrain.height(x, z) + .08, z); uv.push(side < 0 ? 0 : 1, i);
+      }
+      if (i < c.length - 1) { const q = i * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xb99572, roughness: .98, side: THREE.DoubleSide }));
+    m.name = name; m.receiveShadow = true;
+    this.pathLines.push(c);
+    return this._add(m);
+  }
+
+  // ---- paths linking the home, the meadow trail and the bridge -------------------------
+  _buildPaths() {
+    this._ribbon([[CABIN.x, CABIN.z + 9], [-37, 49], [-31, 44], [-27, 37], [-21, 30], [-14, 25], [-10, 22]], 1.3, 'path-home-to-meadow');
+    const b = this.life.bridgeInfo, e = b.half + .3;
+    const ends = [[b.x + b.nx * e, b.z + b.nz * e], [b.x - b.nx * e, b.z - b.nz * e]].sort((p, q) => q[1] - p[1]);
+    const north = ends[0], south = ends[1];
+    const dir = [south[0] - b.x, south[1] - b.z], dl = Math.hypot(dir[0], dir[1]) || 1;
+    this._ribbon([[2, 1], [.5, -7], [(north[0] + 1) / 2, (north[1] - 9) / 2], north], 1.3, 'path-trail-to-bridge');
+    this._ribbon([south, [south[0] + dir[0] / dl * 5 + 1.5, south[1] + dir[1] / dl * 5], [8, -40], [14, -48]], 1.3, 'path-bridge-to-woods');
+  }
+
+  // Remove base-world trees and rocks that would sit on the home, bridge, campfire or new paths.
+  _clearBuildAreas() {
+    const env = this.environment, b = this.life.bridgeInfo, dead = new Set();
+    const blocked = (x, z) => Math.hypot(x - CABIN.x, z - CABIN.z) < 14 || Math.hypot(x - b.x, z - b.z) < 8
+      || Math.hypot(x - CAMPFIRE.x, z - CAMPFIRE.z) < 6.5
+      || Math.hypot(x - 18, z - POND.z) < 6 || this._pathDist(x, z) < 2.6;
+    const zero = this._zero.matrix, td = env.treeData;
+    for (let i = 0; i < td.length; i++) {
+      if (!blocked(td[i].x, td[i].z)) continue;
+      env.trunk.setMatrixAt(i, zero); env.leaf1.setMatrixAt(i, zero); env.leaf2.setMatrixAt(i, zero); env.leafCrown.setMatrixAt(i, zero);
+      for (let j = 0; j < 4; j++) { env.leaf3.setMatrixAt(i * 4 + j, zero); env.branches.setMatrixAt(i * 4 + j, zero); }
+      dead.add(env.colliders[i]);
+    }
+    [env.trunk, env.leaf1, env.leaf2, env.leafCrown, env.leaf3, env.branches].forEach((m) => { m.instanceMatrix.needsUpdate = true; });
+    const dc = this.details.colliders, rocks = this.details.rocks;
+    for (let i = 0; i < 112 && i < dc.length; i++) {
+      if (blocked(dc[i].x, dc[i].z)) { rocks.setMatrixAt(i, zero); dead.add(dc[i]); }
+    }
+    rocks.instanceMatrix.needsUpdate = true;
+    dc.slice(-4).forEach((c) => dead.add(c));     // the four sparse circles the old cabin used
+    for (let i = env.colliders.length - 1; i >= 0; i--) if (dead.has(env.colliders[i])) env.colliders.splice(i, 1);
+  }
+
+  // ---- the home: door, windows, gable, sign, smoke, fence, mailbox, planters, lanterns --
+  _buildCabinGarden() {
+    const cabin = this.details.cabin, bx = CABIN.x, bz = CABIN.z, ground = this.terrain.baseHeight(bx, bz);
+    const wood = new THREE.MeshStandardMaterial({ color: 0x8b5e42, roughness: .96 });
+    const trim = new THREE.MeshStandardMaterial({ color: 0xc08a60, roughness: .9 });
+    const board = (parent, w, h, d, mat, x, y, z) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
+    };
+    // the old closed dark door block goes; a real open door and a glowing hall take its place
+    cabin.children.forEach((c) => { if (c.position && c.position.x === 0 && c.position.y === 1.55 && c.position.z === 4.98) c.visible = false; });
+    const glowCanvas = document.createElement('canvas'); glowCanvas.width = 8; glowCanvas.height = 64;
+    const gx = glowCanvas.getContext('2d'), grad = gx.createLinearGradient(0, 0, 0, 64);
+    grad.addColorStop(0, '#fff0cf'); grad.addColorStop(1, '#f0b377'); gx.fillStyle = grad; gx.fillRect(0, 0, 8, 64);
+    const hall = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 5.2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(glowCanvas) }));
+    hall.position.set(0, 2.7, 4.35); cabin.add(hall);
+    const hinge = new THREE.Group(); hinge.position.set(-1.78, 0, 5.0); hinge.rotation.y = -1.2; cabin.add(hinge);
+    board(hinge, 1.75, 4.9, .14, wood, .88, 2.5, 0);
+    for (let i = 0; i < 3; i++) board(hinge, .05, 4.5, .05, trim, .3 + i * .55, 2.5, .09);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), this.lanternMaterial); knob.position.set(1.55, 2.4, .12); hinge.add(knob);
+    board(cabin, 3.9, .22, .5, trim, 0, 5.45, 5.05);                       // door header
+    const mat = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.1), new THREE.MeshStandardMaterial({ color: 0xb85c6a, roughness: 1 }));
+    mat.rotation.x = -Math.PI / 2; mat.position.set(0, .42, 6.7); cabin.add(mat);                // welcome mat
+    // fill the open front and back gables so the roof is no longer see-through
+    const gableMat = new THREE.MeshStandardMaterial({ color: 0x8b5e42, roughness: .96, side: THREE.DoubleSide });
+    for (const z of [4.95, -4.95]) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-5.2, 5.7, z, 5.2, 5.7, z, 0, 8.75, z]), 3));
+      g.setIndex([0, 1, 2]); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, gableMat); m.castShadow = true; cabin.add(m);
+    }
+    const signCanvas = document.createElement('canvas'); signCanvas.width = 256; signCanvas.height = 80;
+    const sx = signCanvas.getContext('2d'); sx.fillStyle = '#d9a86c'; sx.fillRect(0, 0, 256, 80);
+    sx.strokeStyle = '#7a4f33'; sx.lineWidth = 6; sx.strokeRect(3, 3, 250, 74);
+    sx.fillStyle = '#5b3a26'; sx.font = 'bold 40px system-ui, sans-serif'; sx.textAlign = 'center'; sx.textBaseline = 'middle';
+    sx.fillText('Bear Home', 128, 42);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(signCanvas), roughness: .9 }));
+    sign.position.set(0, 6.75, 5.04); cabin.add(sign);
+    // solid walls with a gap at the door
+    const cols = [], put = (x, z) => cols.push({ x: bx + x, z: bz + z, r: .3 });
+    for (let t = -4.9; t <= 4.9; t += 1.2) { put(t, -4.75); put(-4.75, t); put(4.75, t); if (Math.abs(t) > 2.5) put(t, 4.75); }
+    put(-2.6, 4.75); put(2.6, 4.75);
+    this.colliders.push(...cols);
+    // picket fence around the front yard (gap for the path and gate)
+    const segs = [[-52, 54, -46, 54], [-38, 54, -32, 54], [-52, 54, -52, 44], [-32, 54, -32, 51]];
+    let pickets = 0; segs.forEach((s) => { pickets += Math.ceil(Math.hypot(s[2] - s[0], s[3] - s[1]) / .4) + 1; });
+    const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(.12, .95, .07), new THREE.MeshStandardMaterial({ color: 0xf2e6d0, roughness: .9 }), pickets);
+    const rails = [], dummy = new THREE.Object3D(); let pi = 0;
+    const railMat = new THREE.MeshStandardMaterial({ color: 0xe3d3b8, roughness: .9 });
+    segs.forEach((s) => {
+      const len = Math.hypot(s[2] - s[0], s[3] - s[1]), n = Math.ceil(len / .4), ang = Math.atan2(s[2] - s[0], s[3] - s[1]) + Math.PI / 2;
+      for (let i = 0; i <= n; i++) {
+        const t = i / n, x = s[0] + (s[2] - s[0]) * t, z = s[1] + (s[3] - s[1]) * t, h = .85 + (i % 2) * .1;
+        dummy.position.set(x, this.terrain.height(x, z) + h * .5, z); dummy.rotation.set(0, ang, 0); dummy.scale.set(1, h / .95, 1); dummy.updateMatrix(); posts.setMatrixAt(pi++, dummy.matrix);
+      }
+      for (const y of [.28, .62]) {
+        const r = new THREE.Mesh(new THREE.BoxGeometry(.06, .07, len), railMat);
+        r.position.set((s[0] + s[2]) / 2, this.terrain.height((s[0] + s[2]) / 2, (s[1] + s[3]) / 2) + y, (s[1] + s[3]) / 2);
+        r.rotation.y = Math.atan2(s[2] - s[0], s[3] - s[1]); r.castShadow = true; rails.push(this._add(r));
+      }
+      for (let d = 0; d <= len; d += 1.3) this.colliders.push({ x: s[0] + (s[2] - s[0]) * d / len, z: s[1] + (s[3] - s[1]) * d / len, r: .12 });
+    });
+    posts.name = 'home-picket-fence'; posts.castShadow = true; posts.instanceMatrix.needsUpdate = true; this._add(posts);
+    // mailbox
+    const mb = new THREE.Group(); mb.position.set(-34.6, this.terrain.height(-34.6, 49.5), 49.5); mb.name = 'home-mailbox';
+    board(mb, .1, 1.1, .1, wood, 0, .55, 0);
+    board(mb, .5, .36, .7, new THREE.MeshStandardMaterial({ color: 0x4d78a8, roughness: .7 }), 0, 1.2, 0);
+    board(mb, .05, .24, .05, new THREE.MeshStandardMaterial({ color: 0xd9534f }), .3, 1.4, -.1);
+    this._add(mb); this.colliders.push({ x: -34.6, z: 49.5, r: .25 });
+    // flower planters either side of the door and lantern posts
+    const flowerPalette = [0xff9ec0, 0xfff2a8, 0xd9c7f5, 0xff8d7a], flowers = new THREE.InstancedMesh(new THREE.SphereGeometry(.13, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .7 }), 28);
+    let fi = 0, col = new THREE.Color();
+    for (const side of [-1, 1]) {
+      const px = bx + side * 3.8, pz = bz + 6.0, g = this.terrain.height(px, pz);
+      const box = board(this.scene, 2.4, .5, .8, wood, px, g + .25, pz); this.objects.push(box);
+      for (let i = 0; i < 14; i++) {
+        dummy.position.set(px + (i / 13 - .5) * 2.1, g + .62 + (i % 3) * .05, pz + ((i % 2) - .5) * .35); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(.8 + (i % 4) * .12); dummy.updateMatrix();
+        flowers.setMatrixAt(fi, dummy.matrix); flowers.setColorAt(fi, col.setHex(flowerPalette[(i + (side > 0 ? 2 : 0)) % 4])); fi++;
+      }
+      const lamp = new THREE.Group(); lamp.position.set(bx + side * 2.55, this.terrain.height(bx + side * 2.55, bz + 7.6), bz + 7.6);
+      board(lamp, .12, 2.1, .12, wood, 0, 1.05, 0);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(.2, 10, 8), this.lanternMaterial); bulb.position.set(0, 2.25, 0); lamp.add(bulb);
+      this._add(lamp); this.colliders.push({ x: bx + side * 2.55, z: bz + 7.6, r: .2 });
+    }
+    flowers.name = 'home-planter-flowers'; flowers.instanceMatrix.needsUpdate = true; if (flowers.instanceColor) flowers.instanceColor.needsUpdate = true; this._add(flowers);
+    // a log pile and chopping stump beside the cabin
+    const logMat = new THREE.MeshStandardMaterial({ color: 0x7c5539, roughness: 1 }), endMat = new THREE.MeshStandardMaterial({ color: 0xd8b98a, roughness: 1 });
+    const pile = new THREE.Group(); pile.position.set(bx + 6.6, this.terrain.height(bx + 6.6, bz - 1), bz - 1); pile.name = 'home-log-pile';
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 4 - r; c++) {
+      const lg = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, 1.8, 8), logMat); lg.rotation.x = Math.PI / 2; lg.position.set(c * .46 + r * .23 - .7, .25 + r * .4, 0); lg.castShadow = true; pile.add(lg);
+      const cap = new THREE.Mesh(new THREE.CircleGeometry(.2, 8), endMat); cap.position.set(c * .46 + r * .23 - .7, .25 + r * .4, .91); pile.add(cap);
+    }
+    this._add(pile); this.colliders.push({ x: bx + 6.6, z: bz - 1, r: 1.0 });
+  }
+
+  // ---- pond dock ------------------------------------------------------------------------
+  _buildDock() {
+    const x0 = 13.4, x1 = 21.9, zc = POND.z, top = this.pondY + .55, dock = new THREE.Group(); dock.name = 'pond-dock';
+    const wood = [0x9b704d, 0xa77c56, 0x8d6644].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: .94 }));
+    const plank = new THREE.BoxGeometry(.5, .14, 2.5), post = new THREE.CylinderGeometry(.12, .15, 2.3, 8);
+    const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; dock.add(m); return m; };
+    for (let x = x0, i = 0; x <= x1; x += .55, i++) add(plank, wood[i % 3], x, top - .07, zc);
+    for (const x of [x0 + .6, (x0 + x1) / 2, x1 - .3]) for (const side of [-1, 1]) add(post, wood[2], x, top - 1.05, zc + side * 1.2);
+    const bench = new THREE.Group(); bench.position.set(x1 - 1.2, top, zc + 1.0);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(1.6, .12, .5), wood[0]); seat.position.y = .5; seat.castShadow = true; bench.add(seat);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(1.6, .45, .08), wood[0]); back.position.set(0, .85, .22); bench.add(back);
+    for (const sx of [-.65, .65]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(.1, .5, .4), wood[2]); leg.position.set(sx, .25, 0); bench.add(leg); }
+    dock.add(bench);
+    const lamp = add(new THREE.CylinderGeometry(.06, .06, 1.7, 6), wood[2], x1 - .1, top + .85, zc - 1.1);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(.18, 10, 8), this.lanternMaterial); bulb.position.set(x1 - .1, top + 1.8, zc - 1.1); dock.add(bulb);
+    this._add(dock);
+    this.surfaces.push({ kind: 'wood', fn: (x, z) => (x > x0 - .2 && x < x1 + .2 && Math.abs(z - zc) < 1.35 ? top : null) });
+    this.colliders.push({ x: x1 - .4, z: zc + 1.0, r: .45 });
+    this.seats.push({ id: 'dock', label: 'Dock Bench', x: x1 - 1.2, y: top + .38, z: zc + .65, face: Math.PI });
+    // small reeds around the pond
+    const reeds = new THREE.InstancedMesh(new THREE.CylinderGeometry(.02, .035, 1.3, 5), new THREE.MeshStandardMaterial({ color: 0x6d9a55, roughness: 1 }), 46);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < 46; i++) {
+      const a = this.random() * Math.PI * 2, r = 7.3 + this.random() * 1.2, x = POND.x + Math.cos(a) * r, z = POND.z + Math.sin(a) * r;
+      const onDock = x > x0 - 1 && x < x1 + 1 && Math.abs(z - zc) < 2.2;
+      const s = onDock ? 0 : .7 + this.random() * .7;
+      dummy.position.set(x, this.terrain.baseHeight(x, z) + .6 * s, z); dummy.rotation.set((this.random() - .5) * .2, 0, (this.random() - .5) * .2); dummy.scale.set(1, s, 1); dummy.updateMatrix();
+      reeds.setMatrixAt(i, dummy.matrix);
+    }
+    reeds.name = 'pond-reeds'; reeds.instanceMatrix.needsUpdate = true; this._add(reeds);
+  }
+
+  // ---- trees ---------------------------------------------------------------------------
+  _accept(x, z, treeGap) {
+    if (Math.abs(x) > 93 || Math.abs(z) > 93) return false;
+    if (Math.hypot(x, z) < 14 || Math.hypot(x - POND.x, z - POND.z) < 14) return false;
+    if (Math.hypot(x - CABIN.x, z - CABIN.z) < 16) return false;
+    if (Math.hypot(x - CAMPFIRE.x, z - CAMPFIRE.z) < 7) return false;
+    if (SMALL_PONDS.some((p) => Math.hypot(x - p.x, z - p.z) < 9)) return false;
+    const b = this.life.bridgeInfo;
+    if (Math.hypot(x - b.x, z - b.z) < 10) return false;
+    if (this.life.riverQuery(x, z).edge < 3.2) return false;
+    if (this.details._pathDistance(x, z) < 3.4 || this._pathDist(x, z) < 3.2) return false;
+    for (const p of this.environment.treeData) if (Math.hypot(x - p.x, z - p.z) < treeGap) return false;
+    for (const p of this.placed) if (Math.hypot(x - p[0], z - p[1]) < treeGap) return false;
+    return true;
+  }
+
+  _spots(count, gap) {
+    const out = [];
+    for (let i = 0, tries = 0; i < count && tries < count * 60; tries++) {
+      const x = (this.random() - .5) * 184, z = (this.random() - .5) * 184;
+      if (!this._accept(x, z, gap)) continue;
+      this.placed.push([x, z]); out.push({ x, z }); i++;
+    }
+    return out;
+  }
+
+  _mesh(geo, mat, count, name, shadow = true) {
+    const m = new THREE.InstancedMesh(geo, mat, count); m.name = name; m.castShadow = shadow; m.receiveShadow = true; return this._add(m);
+  }
+
+  _buildTrees() {
+    const dummy = new THREE.Object3D(), col = new THREE.Color(), env = this.environment, uT = env.timeUniform;
+    const leafMat = () => { const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, flatShading: true }); addSway(m, uT, .03, '.8', 1.2); return m; };
+    const set = (mesh, i, x, y, z, sx, sy, sz, ry = 0) => { dummy.position.set(x, y, z); dummy.rotation.set(0, ry, 0); dummy.scale.set(sx, sy, sz); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); };
+    const finish = (...meshes) => meshes.forEach((m) => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+    const terr = (x, z) => this.terrain.baseHeight(x, z);
+
+    // pines: three stacked cones on a slim trunk
+    const pines = this._spots(46, 3.2), pn = pines.length;
+    const pTrunk = this._mesh(new THREE.CylinderGeometry(.14, .24, 1.5, 6), new THREE.MeshStandardMaterial({ color: 0x7a5a42, roughness: 1 }), pn, 'pine-trunks');
+    const pm = leafMat(), cones = [0, 1, 2].map((k) => this._mesh(new THREE.ConeGeometry(1.25, 1.7, 8), pm, pn, 'pine-cones-' + k));
+    pines.forEach((p, i) => {
+      const s = .85 + this.random() * .85, y = terr(p.x, p.z), ry = this.random() * 6;
+      set(pTrunk, i, p.x, y + .75 * s, p.z, s, s, s, ry);
+      set(cones[0], i, p.x, y + 1.95 * s, p.z, 1.15 * s, s, 1.15 * s, ry);
+      set(cones[1], i, p.x, y + 2.85 * s, p.z, .85 * s, .85 * s, .85 * s, ry);
+      set(cones[2], i, p.x, y + 3.65 * s, p.z, .6 * s, .6 * s, .6 * s, ry);
+      col.setHSL(.36 + this.random() * .05, .4, .2 + this.random() * .09);
+      cones.forEach((c) => c.setColorAt(i, col));
+      this.colliders.push({ x: p.x, z: p.z, r: .5 * s });
+    });
+    finish(pTrunk, ...cones);
+
+    // birches: pale slim trunks with airy yellow-green crowns
+    const birches = this._spots(26, 3), bn = birches.length;
+    const bTrunk = this._mesh(new THREE.CylinderGeometry(.09, .14, 3.2, 6), new THREE.MeshStandardMaterial({ color: 0xf0ece0, roughness: .95 }), bn, 'birch-trunks');
+    const bm = leafMat(), crowns = [0, 1, 2].map((k) => this._mesh(new THREE.IcosahedronGeometry(.95, 1), bm, bn, 'birch-crown-' + k));
+    birches.forEach((p, i) => {
+      const s = .85 + this.random() * .6, y = terr(p.x, p.z);
+      set(bTrunk, i, p.x, y + 1.6 * s, p.z, s, s, s);
+      set(crowns[0], i, p.x, y + 3.6 * s, p.z, .95 * s, 1.15 * s, .95 * s);
+      set(crowns[1], i, p.x + .55 * s, y + 3.1 * s, p.z - .25 * s, .7 * s, .8 * s, .7 * s);
+      set(crowns[2], i, p.x - .45 * s, y + 3.9 * s, p.z + .35 * s, .62 * s, .7 * s, .62 * s);
+      col.setHSL(.18 + this.random() * .07, .5, .5 + this.random() * .14);
+      crowns.forEach((c) => c.setColorAt(i, col));
+      this.colliders.push({ x: p.x, z: p.z, r: .3 * s });
+    });
+    finish(bTrunk, ...crowns);
+
+    // cherry-blossom trees: around the home and both bridge ends, plus a few in the meadow
+    const bi = this.life.bridgeInfo, off = bi.half + 5;
+    const fixed = [[-56, 38], [-33, 31], [-57, 50], [-29, 54], [-48, 59], [-36, 59],
+      [bi.x + bi.nx * off + bi.dx * 5, bi.z + bi.nz * off + bi.dz * 5], [bi.x + bi.nx * off - bi.dx * 5, bi.z + bi.nz * off - bi.dz * 5],
+      [bi.x - bi.nx * off + bi.dx * 5, bi.z - bi.nz * off + bi.dz * 5], [bi.x - bi.nx * off - bi.dx * 5, bi.z - bi.nz * off - bi.dz * 5]]
+      .filter((p) => this._pathDist(p[0], p[1]) > 3).map((p) => ({ x: p[0], z: p[1] }));
+    fixed.forEach((p) => this.placed.push([p.x, p.z]));
+    const cherries = fixed.concat(this._spots(5, 6)), cn = cherries.length;
+    const cTrunk = this._mesh(new THREE.CylinderGeometry(.18, .3, 1.9, 7), new THREE.MeshStandardMaterial({ color: 0x6b4a3a, roughness: 1 }), cn, 'cherry-trunks');
+    const blossoms = this._mesh(new THREE.IcosahedronGeometry(.9, 1), leafMat(), cn * 5, 'cherry-blossoms');
+    cherries.forEach((p, i) => {
+      const s = 1 + this.random() * .5, y = terr(p.x, p.z);
+      set(cTrunk, i, p.x, y + .95 * s, p.z, s, s, s, this.random() * 6);
+      for (let j = 0; j < 5; j++) {
+        const a = j * 1.26 + this.random(), r = j === 4 ? 0 : 1.0 * s, h = (j === 4 ? 3.9 : 3.0 + (j % 2) * .45) * s;
+        set(blossoms, i * 5 + j, p.x + Math.cos(a) * r, y + h, p.z + Math.sin(a) * r, (1.15 + this.random() * .3) * s, (.85 + this.random() * .2) * s, (1.1 + this.random() * .3) * s, a);
+        col.setHSL(.94 + this.random() * .04, .55 + this.random() * .2, .78 + this.random() * .09); blossoms.setColorAt(i * 5 + j, col);
+      }
+      this.colliders.push({ x: p.x, z: p.z, r: .45 * s });
+    });
+    finish(cTrunk, blossoms);
+  }
+
+  _buildBushes() {
+    const n = 90, dummy = new THREE.Object3D(), col = new THREE.Color();
+    const bushes = this._mesh(new THREE.IcosahedronGeometry(.7, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true }), n, 'meadow-bushes');
+    const berries = this._mesh(new THREE.SphereGeometry(.07, 6, 5), new THREE.MeshStandardMaterial({ color: 0xd8434f, roughness: .5 }), n * 4, 'meadow-berries', false);
+    this.berryMesh = berries;
+    let bi = 0;
+    for (let i = 0, tries = 0; i < n && tries < n * 40; tries++) {
+      const x = (this.random() - .5) * 184, z = (this.random() - .5) * 184;
+      if (Math.hypot(x, z) < 9 || Math.hypot(x - POND.x, z - POND.z) < 11 || this.life.riverQuery(x, z).edge < 1.8 || this._pathDist(x, z) < 2 || this.details._pathDistance(x, z) < 2) continue;
+      if (Math.hypot(x - CABIN.x, z - CABIN.z) < 9 || Math.hypot(x - CAMPFIRE.x, z - CAMPFIRE.z) < 6.5 || Math.hypot(x - this.life.bridgeInfo.x, z - this.life.bridgeInfo.z) < 8) continue;
+      const s = .7 + this.random() * .7, y = this.terrain.baseHeight(x, z);
+      dummy.position.set(x, y + .35 * s, z); dummy.rotation.set(0, this.random() * 6, 0); dummy.scale.set(s * 1.2, s * .8, s); dummy.updateMatrix(); bushes.setMatrixAt(i, dummy.matrix);
+      bushes.setColorAt(i, col.setHSL(.27 + this.random() * .08, .42, .3 + this.random() * .12));
+      if (i % 3 === 0) {
+        const spots = [];
+        for (let j = 0; j < 4; j++) {
+          const a = j * 1.7 + i;
+          const bx = x + Math.cos(a) * .5 * s, by = y + (.45 + (j % 2) * .12) * s, bz = z + Math.sin(a) * .5 * s;
+          dummy.position.set(bx, by, bz); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
+          berries.setMatrixAt(bi, dummy.matrix);
+          spots.push({ index: bi, x: bx, y: by, z: bz });
+          bi++;
+        }
+        this.berryBushes.push({ x, y, z, s, spots, pickedAt: -999 });
+      }
+      i++;
+    }
+    for (let i = bi; i < n * 4; i++) berries.setMatrixAt(i, this._zero.matrix);
+    bushes.instanceMatrix.needsUpdate = true; if (bushes.instanceColor) bushes.instanceColor.needsUpdate = true; berries.instanceMatrix.needsUpdate = true;
+  }
+
+  forageBush(bush, tm) {
+    if (!bush || tm - bush.pickedAt < 40) return false;
+    bush.pickedAt = tm;
+    for (const sp of bush.spots) this.berryMesh.setMatrixAt(sp.index, this._zero.matrix);
+    this.berryMesh.instanceMatrix.needsUpdate = true;
+    return true;
+  }
+
+  // ---- campfire clearing & picnic blanket --------------------------------------------------
+  _buildCampfire() {
+    const cx = CAMPFIRE.x, cz = CAMPFIRE.z, cy = this.terrain.baseHeight(cx, cz);
+    const camp = new THREE.Group();
+    camp.name = 'meadow-campfire-clearing';
+    camp.position.set(cx, cy, cz);
+
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8b867a, roughness: .96, flatShading: true });
+    const stoneGeo = new THREE.IcosahedronGeometry(.22, 0);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const st = new THREE.Mesh(stoneGeo, stoneMat);
+      st.position.set(Math.cos(a) * .95, .1, Math.sin(a) * .95);
+      st.scale.set(1.2, .7, .9);
+      st.rotation.y = a;
+      st.castShadow = st.receiveShadow = true;
+      camp.add(st);
+    }
+
+    const logMat = new THREE.MeshStandardMaterial({ color: 0x6f4c34, roughness: 1 });
+    const logGeo = new THREE.CylinderGeometry(.11, .13, 1.35, 7);
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + .2;
+      const lg = new THREE.Mesh(logGeo, logMat);
+      lg.position.set(Math.cos(a) * .18, .18, Math.sin(a) * .18);
+      lg.rotation.z = Math.PI / 2 - .28;
+      lg.rotation.y = a;
+      lg.castShadow = true;
+      camp.add(lg);
+    }
+
+    const ember = new THREE.Mesh(new THREE.CircleGeometry(.65, 14),
+      new THREE.MeshBasicMaterial({ color: 0xff6b2b }));
+    ember.rotation.x = -Math.PI / 2; ember.position.y = .04; camp.add(ember);
+
+    this.flames = [];
+    const flameColors = [0xffa630, 0xffd15c, 0xff6b2b];
+    for (let i = 0; i < 3; i++) {
+      const fl = new THREE.Mesh(new THREE.ConeGeometry(.24 - i * .04, .75 - i * .12, 7),
+        new THREE.MeshBasicMaterial({ color: flameColors[i], transparent: true, opacity: .88 }));
+      fl.position.set((i - 1) * .14, .4 + i * .06, (i % 2 ? .1 : -.08));
+      camp.add(fl);
+      this.flames.push(fl);
+    }
+
+    this.fireLight = new THREE.PointLight(0xff9b42, 1.1, 20);
+    this.fireLight.position.set(0, 1.1, 0);
+    camp.add(this.fireLight);
+
+    // Two cozy log benches beside the fire.
+    const seatMat = new THREE.MeshStandardMaterial({ color: 0x9b6e49, roughness: .94 });
+    for (const [side, label] of [[-1, 'West Log Seat'], [1, 'East Log Seat']]) {
+      const lx = side * 2.55;
+      const bench = new THREE.Mesh(new THREE.CylinderGeometry(.28, .3, 2.3, 8), seatMat);
+      bench.position.set(lx, .28, 0);
+      bench.rotation.x = Math.PI / 2;
+      bench.castShadow = bench.receiveShadow = true;
+      camp.add(bench);
+      this.colliders.push({ x: cx + lx, z: cz, r: .55 });
+      const sy = this.terrain.baseHeight(cx + lx, cz) + .45;
+      this.seats.push({ id: 'camp-' + (side < 0 ? 'w' : 'e'), label, x: cx + lx, y: sy, z: cz, face: side < 0 ? Math.PI / 2 : -Math.PI / 2 });
+    }
+
+    // Checkered picnic blanket + teapot nearby.
+    const bx = 0, bz = 3.8;
+    const blanket = new THREE.Mesh(new THREE.BoxGeometry(2.8, .05, 2.2),
+      new THREE.MeshStandardMaterial({ color: 0xf6b8cf, roughness: .98 }));
+    blanket.position.set(bx, .04, bz); blanket.receiveShadow = true; camp.add(blanket);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.82, .06, .45),
+      new THREE.MeshStandardMaterial({ color: 0xfff3f7, roughness: .98 }));
+    stripe.position.set(bx, .045, bz); camp.add(stripe);
+    const basket = new THREE.Mesh(new THREE.BoxGeometry(.65, .42, .48),
+      new THREE.MeshStandardMaterial({ color: 0xc99661, roughness: .92 }));
+    basket.position.set(bx + .65, .26, bz - .35); basket.castShadow = true; camp.add(basket);
+    const pot = new THREE.Mesh(new THREE.SphereGeometry(.22, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0x8fd3ff, roughness: .4 }));
+    pot.position.set(bx - .45, .24, bz + .2); pot.castShadow = true; camp.add(pot);
+
+    this._add(camp);
+    this.colliders.push({ x: cx, z: cz, r: 1.05 });
+  }
+
+  // ---- fish, ripples and chimney smoke -----------------------------------------------------
+  _buildFishAndRipples() {
+    const fishGeo = new THREE.SphereGeometry(.2, 8, 6);
+    this.fish = [0xc9d6df, 0xf0a15c, 0xd7e3e8].map((color, i) => {
+      const m = new THREE.Mesh(fishGeo, new THREE.MeshStandardMaterial({ color, roughness: .35, metalness: .2 })); m.scale.set(1.8, .7, .7); m.visible = false;
+      this._add(m); return { m, t: 2 + i * 3, age: -1, x: 0, z: 0, y: 0, dx: 0, dz: 0 };
+    });
+    const ringGeo = new THREE.RingGeometry(.2, .27, 20);
+    this.rings = [];
+    for (let i = 0; i < 8; i++) {
+      const r = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xf4ffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+      r.rotation.x = -Math.PI / 2; r.visible = false; this._add(r); this.rings.push({ m: r, age: -1, max: 1 });
+    }
+    this._ringI = 0;
+  }
+
+  ring(x, y, z, max = 1.2) {
+    const r = this.rings[this._ringI++ % this.rings.length];
+    r.age = 0; r.max = max; r.m.position.set(x, y, z); r.m.visible = true;
+  }
+
+  _buildSmoke() {
+    this.smoke = [];
+    for (let i = 0; i < 7; i++) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(.4, 8, 6), new THREE.MeshBasicMaterial({ color: 0xf1ece6, transparent: true, opacity: 0, depthWrite: false }));
+      this._add(m); this.smoke.push(m);
+    }
+  }
+
+  // ---- queries used by the game --------------------------------------------------------------
+  nearHomeDoor(x, z) { return Math.abs(x - CABIN.x) < 1.5 && z < CABIN.z + 5.3 && z > CABIN.z + 1.5; }
+
+  // 'river' | 'pond' | null: is the ground at (x,z) underwater (and not on a deck / stone)?
+  waterKind(x, z) {
+    const t = this.terrain;
+    if (t.mode !== 'garden' || t.height(x, z) - t.baseHeight(x, z) > .2) return null;
+    if (this.life.inRiver(x, z)) return 'river';
+    if (Math.hypot(x - POND.x, z - POND.z) < 9.2 && t.baseHeight(x, z) < this.pondY - .1) return 'pond';
+    for (const p of SMALL_PONDS) { const a = (x - p.x) / p.rx, b = (z - p.z) / p.rz; if (a * a + b * b < .8) return 'pond'; }
+    return null;
+  }
+
+  // 0..1 how near the player is to water: drives the stream ambience.
+  waterProximity(x, z) {
+    const river = 1 - clamp01(this.life.riverQuery(x, z).edge / 22);
+    const pond = 1 - clamp01((Math.hypot(x - POND.x, z - POND.z) - 8) / 18);
+    return Math.max(river, pond);
+  }
+
+  campfireProximity(x, z) {
+    return 1 - clamp01(Math.hypot(x - CAMPFIRE.x, z - CAMPFIRE.z) / 16);
+  }
+
+  zoneAt(x, z) {
+    const b = this.life.bridgeInfo;
+    if (Math.hypot(x - CABIN.x, z - CABIN.z) < 15) return '🏡 Bear Home';
+    if (Math.hypot(x - CAMPFIRE.x, z - CAMPFIRE.z) < 9.5) return '🔥 Campfire Clearing';
+    if (Math.hypot(x - b.x, z - b.z) < 9) return '🌉 Timber Bridge';
+    if (Math.hypot(x - 19, z - POND.z) < 9.5) return '🪷 Pond Dock';
+    if (Math.hypot(x + 46, z + 30) < 9) return '🪨 Stepping Stones';
+    if (z < -36) return '🌲 Whispering Woods';
+    return '🌸 Sunlit Meadow';
+  }
+
+  // Footstep surface for the audio: 'water' | 'wood' | 'stone' | 'dirt' | 'grass'.
+  surfaceAt(x, z) {
+    const w = this.water || this.waterKind(x, z);
+    if (w) return 'water';
+    const p = this.terrain.platformAt(x, z);
+    if (p) return p;
+    if (this._pathDist(x, z) < 1.2 || this.details._pathDistance(x, z) < 1.2) return 'dirt';
+    return 'grass';
+  }
+
+  update(dt, tm, night, ix, iy, iz, moving) {
+    const audio = this.game.audio, t = this.terrain;
+    this.water = this.waterKind(ix, iz);
+    // lanterns glow brighter as it gets dark
+    const glow = .3 + 1.5 * night;
+    this.lanternMaterial.emissiveIntensity = glow;
+    if (this.life.lanternMaterial) this.life.lanternMaterial.emissiveIntensity = glow;
+    // campfire flicker, embers and berry bush respawn
+    if (this.flames) {
+      this.flames.forEach((fl, i) => {
+        const sc = .85 + .22 * Math.sin(tm * (8 + i * 2.3) + i);
+        fl.scale.set(1, sc, 1);
+        fl.rotation.z = Math.sin(tm * 6 + i) * .12;
+      });
+      if (this.fireLight) this.fireLight.intensity = (.9 + 1.4 * night) * (.92 + .12 * Math.sin(tm * 11));
+      this._emberT -= dt;
+      if (this._emberT <= 0 && this.game.particles && Math.hypot(ix - CAMPFIRE.x, iz - CAMPFIRE.z) < 28) {
+        this._emberT = .28;
+        const cy = this.terrain.baseHeight(CAMPFIRE.x, CAMPFIRE.z) + .7;
+        this.game.particles.spawn(CAMPFIRE.x + (Math.sin(tm * 7) * .2), cy, CAMPFIRE.z + (Math.cos(tm * 5) * .2), {
+          color: 0xffb347, vx: Math.sin(tm * 3) * .35, vy: 1.4, vz: Math.cos(tm * 4) * .35, gravity: -.3, life: .95, scale: .55,
+        });
+      }
+    }
+    if (this.berryBushes.length) {
+      let dirty = false;
+      const dummy = this._zero;
+      for (const b of this.berryBushes) {
+        if (b.pickedAt > -900 && tm - b.pickedAt >= 40) {
+          b.pickedAt = -999;
+          for (const sp of b.spots) {
+            dummy.position.set(sp.x, sp.y, sp.z);
+            dummy.rotation.set(0, 0, 0);
+            dummy.scale.setScalar(1);
+            dummy.updateMatrix();
+            this.berryMesh.setMatrixAt(sp.index, dummy.matrix);
+          }
+          dirty = true;
+        }
+      }
+      dummy.position.set(0, -50, 0); dummy.scale.setScalar(0); dummy.updateMatrix();
+      if (dirty) this.berryMesh.instanceMatrix.needsUpdate = true;
+    }
+    // wading ripples around the bear
+    this._rippleT -= dt;
+    if (this.water && moving && this._rippleT <= 0) {
+      this._rippleT = .24;
+      this.ring(ix, (this.water === 'pond' ? this.pondY : t.baseHeight(ix, iz) + .2) + .04, iz, 1.1);
+    }
+    for (const r of this.rings) {
+      if (r.age < 0) continue;
+      r.age += dt;
+      const u = r.age / 1.1;
+      if (u >= 1) { r.age = -1; r.m.visible = false; continue; }
+      const s = .5 + u * r.max * 2; r.m.scale.set(s, s, s); r.m.material.opacity = .5 * (1 - u);
+    }
+    // fish leap out of nearby water every few seconds
+    for (const f of this.fish) {
+      if (f.age < 0) {
+        f.t -= dt;
+        if (f.t > 0) continue;
+        f.t = 4 + this.random() * 9;
+        let x, z, y;
+        if (this.random() < .5) {
+          const base = this.life._nearestRiverIndex(ix, iz), i = Math.max(1, Math.min(this.life.riverPath.length - 2, base + Math.round((this.random() - .5) * 8)));
+          const p = this.life.riverPath[i], d = this.life._dirAt(this.life.riverPath, i), lat = (this.random() - .5) * this.life.riverWidthAt(i);
+          x = p[0] - d.dz * lat; z = p[1] + d.dx * lat; y = t.baseHeight(x, z) + .22; f.dx = d.dx; f.dz = d.dz;
+        } else { const a = this.random() * 6.28, r = 2 + this.random() * 5; x = POND.x + Math.cos(a) * r; z = POND.z + Math.sin(a) * r; y = this.pondY; f.dx = Math.cos(a + 1.57); f.dz = Math.sin(a + 1.57); }
+        if (Math.hypot(x - ix, z - iz) > 32 || t.height(x, z) - t.baseHeight(x, z) > .2) continue;
+        f.x = x; f.z = z; f.y = y; f.age = 0; f.m.visible = true;
+        const near = 1 - clamp01(Math.hypot(x - ix, z - iz) / 32);
+        this.ring(x, y + .04, z, 1.4); if (audio) audio.splash(.35 * near);
+        continue;
+      }
+      f.age += dt;
+      const u = f.age / .85;
+      if (u >= 1) {
+        f.age = -1; f.m.visible = false;
+        this.ring(f.x + f.dx * 1.1, f.y + .04, f.z + f.dz * 1.1, 1.5);
+        if (audio) audio.splash(.3 * (1 - clamp01(Math.hypot(f.x - ix, f.z - iz) / 32)));
+        continue;
+      }
+      f.m.position.set(f.x + f.dx * u * 1.1, f.y + Math.sin(Math.PI * u) * 1.0, f.z + f.dz * u * 1.1);
+      f.m.rotation.set(0, Math.atan2(f.dx, f.dz) - Math.PI / 2, Math.cos(Math.PI * u) * .9);
+    }
+    // chimney smoke
+    const c = this.details.cabin.position;
+    this.smoke.forEach((m, i) => {
+      const u = (tm * .16 + i / this.smoke.length) % 1;
+      m.position.set(c.x + 3.25 + u * 1.6 + Math.sin(tm * .7 + i) * .15, c.y + 9.1 + u * 4.6, c.z - 2.8 + Math.cos(tm * .5 + i) * .12);
+      const s = .45 + u * 1.5; m.scale.set(s, s, s); m.material.opacity = .42 * Math.sin(Math.PI * u) * (1 - u * .4);
+    });
+  }
+}
