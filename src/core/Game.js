@@ -13,7 +13,6 @@ import { DayNightCycle } from '../world/DayNightCycle.js';
 import { WorldExtras } from '../world/WorldExtras.js';
 import { BearFactory, applyBearAccessory, applyBearColor } from '../characters/Bear.js';
 import { Bunny } from '../characters/Bunny.js';
-import { CompanionController } from '../characters/CompanionController.js';
 import { MemorySpark } from '../characters/MemorySpark.js';
 import { Player } from '../player/Player.js';
 import { PlayerInput } from '../player/PlayerInput.js';
@@ -85,9 +84,6 @@ export class Game {
     this.shared = createShared();
     this.bearFactory = new BearFactory(this.scene, this.shared);
     this.playerBear = this.bearFactory.makeBear(0xa1704a, 0xdcb78f, false, 0, 0x7e5236);
-    this.companionBear = this.bearFactory.makeBear(0xfff3e4, 0xf3e3d0, true, 1.7, 0xdcc9b4);
-    this.companion = new CompanionController(this.companionBear, this.terrain);
-    this.companion.reset();
     this.bunny = new Bunny(this.scene, this.bearFactory, this.terrain, this.rng);
 
     this.petals = new Petals(this.scene, this.rng, this.terrain);
@@ -167,7 +163,6 @@ export class Game {
     this.scene.fog.density = mode === 'room' ? .0045 : .0085;
     P.resetTo(sp.x, sp.z);
     P.face = P.pf = sp.face;
-    this.companion.reset(sp.x - 2.5, sp.z + 2.5);
     this.bunny.reset(sp.x + 3, sp.z + 3);
     this.cameraRig.lookBehind(sp.face);
     this.cameraRig.snapTo(P.x, P.y, P.z);
@@ -222,7 +217,6 @@ export class Game {
     const sp = Math.hypot(P.vx, P.vz);
     const sprinting = !sitting && this.player._axes.run && sp > 5.4;
 
-    this.companion.update(dt, tm, ix, iz, P.face, bx, bz, this.emotes, sitting);
     this.bunny.update(dt, ix, iz, bx, bz);
     this.petals.update(dt, tm, ix, iz);
     this.collectibles.update(tm, dt);
