@@ -82,6 +82,17 @@ function makeBarkTexture(baseHex, streakHex) {
 
 const FIREFLIES = 70;
 
+function createNaturalPondGeometry() {
+  const shape = new THREE.Shape();
+  shape.moveTo(-8.8, -1.4);
+  shape.bezierCurveTo(-10.1, -5.4, -6.6, -9.35, -1.5, -9.05);
+  shape.bezierCurveTo(3.4, -9.55, 8.75, -6.3, 9.15, -1.8);
+  shape.bezierCurveTo(9.8, 2.8, 6.1, 7.9, 1.5, 8.65);
+  shape.bezierCurveTo(-3.5, 9.35, -8.9, 6.0, -9.15, 1.7);
+  shape.bezierCurveTo(-9.35, .5, -9.1, -.5, -8.8, -1.4);
+  return new THREE.ShapeGeometry(shape, 64);
+}
+
 // The meadow: trees, flowers, clouds, grass, pond, stars and fireflies.
 // IMPORTANT: pieces are built in original order and draw from a shared seeded RNG.
 export class Environment {
@@ -355,7 +366,7 @@ export class Environment {
     this.waterTexture.wrapS = this.waterTexture.wrapT = THREE.RepeatWrapping;
     this.waterTexture.repeat.set(3, 3);
     const wy = terrain.height(24, -18) + 1.4;
-    this.water = new THREE.Mesh(new THREE.CircleGeometry(9.6, 56),
+    this.water = new THREE.Mesh(createNaturalPondGeometry(),
       new THREE.MeshStandardMaterial({ color: 0xffffff, map: this.waterTexture, transparent: true, opacity: .84, roughness: .09, metalness: .14 }));
     this.water.rotation.x = -Math.PI / 2;
     this.water.position.set(24, wy, -18);

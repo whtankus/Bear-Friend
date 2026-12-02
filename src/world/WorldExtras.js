@@ -45,6 +45,7 @@ export class WorldExtras {
     this._clearBuildAreas();
     this._buildCabinGarden();
     this._buildDock();
+    this._buildPondStoneSeat();
     this._buildTrees();
     this._buildBushes();
     this._buildCampfire();
@@ -250,6 +251,36 @@ export class WorldExtras {
       reeds.setMatrixAt(i, dummy.matrix);
     }
     reeds.name = 'pond-reeds'; reeds.instanceMatrix.needsUpdate = true; this._add(reeds);
+  }
+
+  // ---- natural two-place stone seat beside the pond -----------------------------------
+  _buildPondStoneSeat() {
+    const x = 25.2, z = -29.1, ground = this.terrain.height(x, z);
+    const group = new THREE.Group();
+    group.name = 'pond-double-stone-seat';
+    group.position.set(x, ground, z);
+    const stone = new THREE.MeshStandardMaterial({ color: 0x8b9180, roughness: .98, flatShading: true });
+    const worn = new THREE.MeshStandardMaterial({ color: 0xa4a58f, roughness: 1, flatShading: true });
+    const moss = new THREE.MeshStandardMaterial({ color: 0x647d55, roughness: 1 });
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(4.25, .48, 1.05), stone);
+    slab.position.set(0, .52, 0); slab.castShadow = slab.receiveShadow = true; group.add(slab);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(4.25, 1.12, .34), worn);
+    back.position.set(0, 1.22, -.39); back.rotation.x = -.08; back.castShadow = true; group.add(back);
+    for (const sx of [-1.72, 1.72]) {
+      const support = new THREE.Mesh(new THREE.BoxGeometry(.62, .78, .92), stone);
+      support.position.set(sx, .39, .02); support.castShadow = support.receiveShadow = true; group.add(support);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(.72, .12, 1.02), worn);
+      cap.position.set(sx, .82, .02); group.add(cap);
+    }
+    for (let i = 0; i < 5; i++) {
+      const patch = new THREE.Mesh(new THREE.SphereGeometry(.13 + (i % 2) * .04, 7, 5), moss);
+      patch.scale.set(1.6, .22, .75);
+      patch.position.set(-1.55 + i * .76, .78, .48 + Math.sin(i * 1.7) * .12);
+      group.add(patch);
+    }
+    this._add(group);
+    // Two bear-sized sitting positions fit along the same broad stone slab.
+    this.seats.push({ id: 'pond-stone-seat', label: 'Stone Pond Seat', x, y: ground + .77, z: z + .1, face: Math.PI });
   }
 
   // ---- trees ---------------------------------------------------------------------------

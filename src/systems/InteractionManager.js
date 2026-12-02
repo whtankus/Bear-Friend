@@ -127,29 +127,6 @@ export class InteractionManager {
       return true;
     }
 
-    if (target.id === 'companion') {
-      const fed = this._hasBerries();
-      if (fed) {
-        Q.berries = Math.max(0, (Q.berries || 0) - 1);
-        g.companion.greet('feed', 2.0);
-      } else {
-        g.companion.greet('hug', 1.8);
-      }
-      g.audio.pet();
-      const pos = g.companionBear.root.position;
-      if (g.particles) g.particles.burst(pos.x, pos.y + 1.8, pos.z, 0xff8fb5, 10, 2.4, 4, 1);
-      g.hud.floatUp(fed ? '🍓💗' : '💗', 0, pos);
-      g.quests.addBond(fed ? 5 : 2);
-      g.quests.track('pet');
-      if (this._petCd <= 0) {
-        this._petCd = 8;
-        g.quests.gain(fed ? 3 : 2);
-      }
-      g.save.save();
-      g.hud.refresh();
-      return true;
-    }
-
     if (target.id === 'bunny') {
       const fed = this._hasBerries();
       if (fed) Q.berries = Math.max(0, (Q.berries || 0) - 1);
