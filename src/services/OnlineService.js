@@ -1,4 +1,3 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.2';
 import { BEAR_COLORS, applyBearAccessory } from '../characters/Bear.js';
 
 const SUPABASE_URL = 'https://cxnbpdhcahayjwbpbtaz.supabase.co';
@@ -8,6 +7,9 @@ const hex = (value) => Number.parseInt(String(value).replace('#', ''), 16);
 export class OnlineService {
   constructor(game) {
     this.game = game;
+    const createClient = globalThis.createBearFriendSupabaseClient;
+    this.enabled = typeof createClient === 'function';
+    if (!this.enabled) { this.client = null; this.ready = Promise.resolve(); return; }
     this.client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
     });
@@ -32,8 +34,6 @@ export class OnlineService {
     this.ready = this._initialise();
   }
 
-  get enabled() { return true; }
-
   async _initialise() {
     const { data } = await this.client.auth.getSession();
     if (data.session) await this._setUser(data.session.user);
@@ -50,6 +50,7 @@ export class OnlineService {
   _notify() { if (typeof this.onChange === 'function') this.onChange(); }
 
   async _setUser(user) {
+    if (this.user?.id === user.id && this.profile) return;
     this.user = user;
     const { data, error } = await this.client.from('profiles')
       .select('id, username, display_name, avatar_url')
@@ -69,7 +70,7 @@ export class OnlineService {
     this.outgoing = [];
     this.invites = [];
     this.searchResults = [];
-    if (this.socialChannel) this.client.removeChannel(this.socialChannel);
+    if (this.socialChannel && this.client) this.client.removeChannel(this.socialChannel);
     this.socialChannel = null;
     this.leaveWorld(false);
   }
@@ -84,6 +85,7 @@ export class OnlineService {
     });
     if (error) throw error;
     if (data.session) await this._setUser(data.user);
+    else { this.message = 'Check your email to confirm your account, then log in.'; this._notify(); }
     return data;
   }
 
@@ -210,6 +212,12 @@ export class OnlineService {
     const rows = requests.data || [];
     this.incoming = rows.filter((r) => r.receiver_id === uid && r.status === 'pending');
     this.outgoing = rows.filter((r) => r.sender_id === uid && r.status === 'pending');
+    const requestIds = [...new Set([...this.incoming.map((r) => r.sender_id), ...this.outgoing.map((r) => r.receiver_id)])];
+    if (requestIds.length) {
+      const { data: requestProfiles, error: requestError } = await this.client.from('profiles').select('id, username').in('id', requestIds);
+      if (requestError) throw requestError;
+      this.requestProfiles = requestProfiles || [];
+    } else this.requestProfiles = [];
     const accepted = rows.filter((r) => r.status === 'accepted');
     const friendIds = [...new Set(accepted.map((r) => r.sender_id === uid ? r.receiver_id : r.sender_id))];
     if (friendIds.length) {
@@ -300,7 +308,7 @@ export class OnlineService {
   }
 
   async leaveWorld(restore = true) {
-    if (this.worldChannel) await this.client.removeChannel(this.worldChannel);
+    if (this.worldChannel && this.client) await this.client.removeChannel(this.worldChannel);
     this.worldChannel = null;
     this.worldRoomId = null;
     this.worldRole = null;
@@ -309,7 +317,6 @@ export class OnlineService {
     for (const bear of this.remotePlayers.values()) {
       this.game.scene.remove(bear.root);
       bear.root.traverse((obj) => {
-        if (obj.geometry) obj.geometry.dispose();
         const materials = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
         materials.forEach((material) => material.dispose());
       });
@@ -325,7 +332,7 @@ export class OnlineService {
 
   dispose() {
     this.disposed = true;
-    if (this.socialChannel) this.client.removeChannel(this.socialChannel);
+    if (this.socialChannel && this.client) this.client.removeChannel(this.socialChannel);
     this.socialChannel = null;
     void this.leaveWorld(false);
   }
