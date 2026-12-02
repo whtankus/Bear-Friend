@@ -26,6 +26,16 @@ export class MultiplayerManager {
     this.panel?.addEventListener('submit', this._onSubmit);
     this.panel?.addEventListener('click', this._onClick);
     this.renderState();
+    // A shared invite URL opens the game and joins the room after authentication.
+    const sharedCode = new URLSearchParams(location.search).get('room');
+    if (sharedCode && /^[A-F0-9]{8}$/i.test(sharedCode)) {
+      const input = document.getElementById('mp-join-code');
+      if (input) input.value = sharedCode.toUpperCase();
+      queueMicrotask(() => {
+        this.toggle();
+        void this.joinRoom(sharedCode).catch(error => this.setStatus(error?.message || 'Could not join the shared room.', true));
+      });
+    }
   }
 
   toggle() {
@@ -277,9 +287,25 @@ export class MultiplayerManager {
       const code = this.inviteCode;
       try {
         await navigator.clipboard.writeText(code);
-        this.setStatus('Room code copied.');
+        this.setStatus('Room code copied. Send it to your friend.');
       } catch {
         this.setStatus('Room code: ' + code);
+      }
+    } else if (action === 'share') {
+      const code = this.inviteCode;
+      const url = new URL(location.href);
+      url.searchParams.set('room', code);
+      const shareData = { title: 'Join my Bear-Friend room', text: 'Join my Bear-Friend room with code ' + code, url: url.toString() };
+      try {
+        if (navigator.share) {
+          await navigator.share(shareData);
+          this.setStatus('Room invite shared.');
+        } else {
+          await navigator.clipboard.writeText(url.toString());
+          this.setStatus('Invite link copied. Send it to your friend.');
+        }
+      } catch (error) {
+        if (error?.name !== 'AbortError') this.setStatus('Share the room code: ' + code, true);
       }
     }
   }
