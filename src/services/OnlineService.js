@@ -296,6 +296,7 @@ export class OnlineService {
     this.worldChannel
       .on('broadcast', { event: 'state' }, ({ payload }) => this._receiveWorldState(payload))
       .on('broadcast', { event: 'chat' }, ({ payload }) => this.game.chat?.receive(payload))
+      .on('broadcast', { event: 'typing' }, ({ payload }) => this.game.chat?.receiveTyping(payload))
       .on('presence', { event: 'sync' }, () => {
         const state = this.worldChannel.presenceState();
         const ids = Object.values(state).flat().map((item) => item.userId).filter(Boolean);
