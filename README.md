@@ -1,6 +1,6 @@
 # Bear-Friend
 
-A browser-based, single-player 3D exploration prototype. The current Batch 1 build brings together a cosy living room, a living meadow, a bear player character, a bunny companion, a Memory Spark, emotes, daily quests, collectibles, a friends panel, audio, settings and local progress saving.
+A browser-based 3D exploration game with a cosy home, living meadow, online player accounts, username search, friend requests and shared-world invitations. The current Batch 1 build brings together a cosy living room, a living meadow, a bear player character, a bunny companion, a Memory Spark, emotes, daily quests, collectibles, a friends panel, audio, settings and local progress saving.
 
 ## Technology
 
@@ -8,6 +8,7 @@ A browser-based, single-player 3D exploration prototype. The current Batch 1 bui
 - Three.js `0.128.0` (pinned to the version used to tune the current visuals)
 - Vite 7
 - GitHub Pages for static website hosting
+- Supabase Auth, PostgreSQL and Realtime for online accounts, friends, presence and shared-world sessions
 
 ## Requirements
 
@@ -68,8 +69,8 @@ The production website is generated in `dist/`.
 
 - The bear and companion are still generated procedurally; custom Blender-authored GLB files are not present yet. The Phase 2 visual-foundation branch adds a GLB loading/animation adapter and an asset contract, but does not silently load a missing model.
 - Movement uses a custom controller, not Rapier. Keep it authoritative when adding animated GLB models; locomotion clips should be in-place.
-- Friends and quests are local prototype systems. Progress is stored in browser `localStorage` on the current device.
-- There is no live multiplayer, Supabase account system, remote profile storage or production chat backend yet.
+- Quests and game progress are stored in browser `localStorage` on the current device. Online accounts, profiles, friend requests and world invitations use the dedicated Bear-Friend Supabase project.
+- Shared-world sessions broadcast player transforms through Supabase Realtime. This is an early multiplayer foundation: authoritative server physics, anti-cheat, persistent player-owned maps, chat and robust reconnect/rejoin flows are not yet implemented.
 - The current world includes the living room and meadow; the larger story regions are future development. The meadow has instanced rock/flower details, a terrain-following path, pond lily pads/ripples, butterflies and a lightweight rain cycle. Ambient wildlife recordings and real-time planar water reflections are not included yet.
 
 ## GitHub Pages
