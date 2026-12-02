@@ -12,7 +12,7 @@
     <span>Explore a cosy home and a living meadow.</span>
     <small>WASD / arrows move · Shift run · Space jump · F interact · 1–9 emotes · E tray · H tips · drag look</small>
     <small>Walk through the front door to go in or out · forage berries · befriend wildlife · unlock accessories</small>
-    <small>Single-player cosy prototype · progress is saved on this device.</small>
+    <small>Online accounts, friends and shared-world invitations · progress is saved on this device.</small>
   </div>
 </div>
 <div id="stick"><div id="knob"></div></div>
@@ -37,5 +37,15 @@
 <div id="sheet" hidden><div id="sh-h"><b id="sh-t"></b><button class="pill g" id="sh-x" type="button">✕</button></div><div id="sh-b"></div></div>
 <div id="fade"></div>
 <div id="hint">↻ Rotate to landscape for the best view</div>
-<script type="module" src="./src/main.js"></script>
+<script type="module">
+  (async () => {
+    try {
+      const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.119.2');
+      window.createBearFriendSupabaseClient = createClient;
+    } catch (error) {
+      console.warn('Bear-Friend online services could not load. Single-player mode remains available.', error);
+    }
+    await import('./src/main.js');
+  })();
+</script>
 </body></html>

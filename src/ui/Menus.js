@@ -12,6 +12,8 @@ const TITLES = { quests: '📜 Daily quests', journal: '📖 Journal & Bond', fr
 export class Menus {
   constructor(game) {
     this.game = game;
+    this.online = game.online;
+    if (this.online) this.online.onChange = () => { if (this.current === 'friends') this.render(); };
     this.current = null;
     this.sheet = requireElement('sheet');
     this.body = requireElement('sh-b');
@@ -27,6 +29,7 @@ export class Menus {
     this.sheet.hidden = false;
     this.title.textContent = TITLES[panel];
     this.render();
+    if (panel === 'friends' && this.online?.user) void this.online.refreshSocial();
   }
 
   close() {
@@ -80,24 +83,52 @@ export class Menus {
       }).join('');
   }
 
-  _searchResults(query) {
-    const Q = this.game.save.data;
-    const found = DIRECTORY.filter((n) => n.toLowerCase().includes(query.toLowerCase()) && !Q.fr.includes(n) && n !== Q.name).slice(0, 5);
-    if (!found.length) return '<div class="row">No bears found</div>';
-    return found.map((n) => '<div class="row rt"><span>🐻 ' + escapeHtml(n) + '</span>'
-      + (Q.sent[n] ? '<span>Requested ✓</span>' : '<button class="pill" data-a="add" data-n="' + escapeHtml(n) + '">Add</button>') + '</div>').join('');
+  _onlineSearchResults() {
+    const online = this.online;
+    if (!online.searchResults.length) return '<div class="row">No matching players found</div>';
+    return online.searchResults.map((p) => '<div class="row rt"><span>🐻 <b>' + escapeHtml(p.username) + '</b></span>'
+      + '<button class="pill" data-a="friend-add" data-id="' + escapeHtml(p.id) + '">Add friend</button></div>').join('');
+  }
+
+  _onlineFriends() {
+    const online = this.online;
+    if (!online?.enabled) return '<div class="row"><b>Online services unavailable</b><small>The game is still playable offline. Check your connection and reload to enable accounts and friends.</small></div>';
+    if (!online.user) {
+      return '<div class="row"><b>Join the Bear-Friend community</b><small>Create an account to choose a username, find friends and visit their worlds.</small></div>'
+        + '<div class="row"><label>Email</label><input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com">'
+        + '<label>Password</label><input id="auth-password" type="password" autocomplete="current-password" placeholder="At least 8 characters">'
+        + '<label>Username (for new accounts)</label><input id="auth-username" type="text" maxlength="20" autocomplete="username" placeholder="your_bear_name">'
+        + '<div class="rt"><button class="pill" data-a="auth-signin">Log in</button><button class="pill" data-a="auth-signup">Create account</button></div></div>'
+        + '<small>Use a unique username with 3–20 lowercase letters, numbers or underscores. Email confirmation may be required.</small>'
+        + '<div id="online-msg" class="row">' + escapeHtml(online.message || '') + '</div>';
+    }
+    const profile = online.profile || {};
+    const incoming = online.incoming.length
+      ? '<b>Friend requests</b>' + online.incoming.map((r) => {
+        const p = online.requestProfiles?.find((x) => x.id === r.sender_id);
+        return '<div class="row rt"><span>🐻 <b>' + escapeHtml(p?.username || 'Player') + '</b></span><span><button class="pill" data-a="friend-accept" data-id="' + r.id + '">Accept</button> <button class="pill g" data-a="friend-decline" data-id="' + r.id + '">Decline</button></span></div>';
+      }).join('')
+      : '<small>No pending friend requests.</small>';
+    const friends = online.friends.length
+      ? online.friends.map((p) => '<div class="row rt"><span>🐻 <b>' + escapeHtml(p.username) + '</b> <small>' + (online.onlineIds?.has(p.id) ? '🟢 online' : '⚪ offline') + '</small></span>' + (online.worldRole === 'guest' ? '' : '<button class="pill" data-a="world-invite" data-id="' + p.id + '">Invite to world</button>') + '</div>').join('')
+      : '<div class="row">No friends yet. Search for a username above.</div>';
+    const invitations = online.invites.filter((i) => i.guest_id === online.user.id && i.status === 'pending' && Date.parse(i.expires_at) > Date.now());
+    const inviteHtml = invitations.length
+      ? '<b>World invitations</b>' + invitations.map((i) => '<div class="row rt"><span>🏡 Invitation to join a friend</span><span><button class="pill" data-a="world-accept" data-id="' + i.id + '">Join</button> <button class="pill g" data-a="world-decline" data-id="' + i.id + '">Decline</button></span></div>').join('')
+      : '';
+    const outgoing = online.outgoing.length ? '<small>' + online.outgoing.length + ' friend request(s) awaiting a reply.</small>' : '';
+    const worldStatus = online.worldChannel ? '<div class="row rt"><span>🌍 ' + (online.worldRole === 'host' ? 'Hosting a shared world' : 'Visiting a friend’s world') + '</span><button class="pill g" data-a="world-leave">Leave world</button></div>' : '';
+    return '<div class="row rt"><span>Signed in as <b>@' + escapeHtml(profile.username || 'loading') + '</b></span><button class="pill g" data-a="auth-signout">Log out</button></div>' + worldStatus
+      + '<input type="search" id="fs" placeholder="Search by username…" autocomplete="off"><div id="fres"><small>Enter at least 2 characters to search.</small></div>'
+      + incoming + outgoing + '<b>Friends</b>' + friends + inviteHtml
+      + '<div id="online-msg" class="row">' + escapeHtml(online.message || '') + '</div>'
+      + '<small>World invitations expire after five minutes. Joining a friend places your bear in their current room or meadow.</small>';
   }
 
   _friends() {
-    const Q = this.game.save.data;
-    return '<input type="search" id="fs" placeholder="Search players" autocomplete="off"><div id="fres">' + this._searchResults('') + '</div>'
-      + (Q.rq.length ? '<b>Friend requests</b>' + Q.rq.map((n) => '<div class="row rt"><span>🐻 ' + escapeHtml(n) + '</span><span>'
-        + '<button class="pill" data-a="acc" data-n="' + escapeHtml(n) + '">Accept</button> '
-        + '<button class="pill g" data-a="dec" data-n="' + escapeHtml(n) + '">✕</button></span></div>').join('') : '')
-      + '<b>Friends</b>'
-      + (Q.fr.length ? Q.fr.map((n) => '<div class="row rt"><span>🐻 ' + escapeHtml(n) + '</span><small>' + (n === 'Mochi' ? '🟢 online' : '⚪ offline') + '</small></div>').join('') : '<div class="row">No friends yet</div>')
-      + '<small>Preview only: real friends and requests arrive with multiplayer.</small>';
+    return this.online ? this._onlineFriends() : '<div class="row">Online services are unavailable.</div>';
   }
+
 
   _settings() {
     const Q = this.game.save.data;
@@ -119,10 +150,34 @@ export class Menus {
       + toggle('cyc', 'Day and night cycle') + range('tod', 'Time of day', 0, 1, .01) + toggle('sh', 'Shadows') + toggle('hq', 'Sharp graphics');
   }
 
-  _onClick(e) {
+  async _onClick(e) {
     const g = this.game, Q = g.save.data, b = e.target.closest('[data-a]');
     if (!b) return;
     const a = b.dataset.a, n = b.dataset.n;
+    if (a.startsWith('auth-') || a.startsWith('friend-') || a.startsWith('world-')) {
+      const online = this.online;
+      const value = (id) => this.body.querySelector('#' + id)?.value || '';
+      try {
+        online.message = '';
+        if (a === 'auth-signup') await online.signUp({ email: value('auth-email'), password: value('auth-password'), username: value('auth-username') });
+        else if (a === 'auth-signin') await online.signIn({ email: value('auth-email'), password: value('auth-password') });
+        else if (a === 'auth-signout') await online.signOut();
+        else if (a === 'world-leave') { await online.leaveWorld(true); online.message = 'You left the shared world.'; }
+        else if (a === 'friend-add') await online.sendFriendRequest(b.dataset.id);
+        else if (a === 'friend-accept') await online.respondFriendRequest(b.dataset.id, 'accepted');
+        else if (a === 'friend-decline') await online.respondFriendRequest(b.dataset.id, 'declined');
+        else if (a === 'world-invite') await online.inviteToWorld(b.dataset.id);
+        else if (a === 'world-accept' || a === 'world-decline') {
+          const invite = online.invites.find((item) => item.id === b.dataset.id);
+          if (!invite) throw new Error('This invitation is no longer available.');
+          await online.respondWorldInvite(invite, a === 'world-accept' ? 'accepted' : 'declined');
+        }
+      } catch (error) {
+        online.message = error?.message || 'Something went wrong. Please try again.';
+      }
+      this.render();
+      return;
+    }
     g.audio.tone(660, .06, .04);
     if (a === 'claim') g.quests.claim(b.dataset.id);
     else if (a === 'add') Q.sent[n] = 1;
@@ -144,7 +199,16 @@ export class Menus {
 
   _onInput(e) {
     const g = this.game, Q = g.save.data, t = e.target;
-    if (t.id === 'fs') requireElement('fres').innerHTML = this._searchResults(t.value);
+    if (t.id === 'fs') {
+      const results = requireElement('fres');
+      if (t.value.trim().length < 2) { results.innerHTML = '<small>Enter at least 2 characters to search.</small>'; return; }
+      results.innerHTML = '<small>Searching…</small>';
+      this.online.search(t.value).then(() => {
+        if (this.current === 'friends' && requireElement('fs')?.value === t.value) {
+          requireElement('fres').innerHTML = this._onlineSearchResults();
+        }
+      }).catch((error) => { results.textContent = error.message || 'Search failed.'; });
+    }
     else if (t.dataset.s) {
       Q.set[t.dataset.s] = t.type === 'checkbox' ? (t.checked ? 1 : 0) : +t.value;
       applySettings(g);

@@ -50,7 +50,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--sky);font-family
 .acc-btn{border:1px solid rgba(240,201,166,.7);border-radius:10px;padding:7px 8px;background:rgba(255,255,255,.55);color:#2b2233;font:inherit;font-size:12px;text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:4px}
 .acc-btn.on{background:#ff8fb5;color:#fff;border-color:#ff7fa8;font-weight:700}
 .acc-btn.lock{opacity:.58;cursor:not-allowed}
-#sh-b input[type=text],#sh-b input[type=search]{width:100%;box-sizing:border-box;padding:9px 12px;border-radius:12px;border:1px solid rgba(0,0,0,.15);font:inherit;background:rgba(255,255,255,.75);color:#2b2233}
+#sh-b label{display:block;margin:8px 0 4px;font-size:12px;opacity:.82}#sh-b input[type=text],#sh-b input[type=search],#sh-b input[type=email],#sh-b input[type=password]{width:100%;box-sizing:border-box;padding:9px 12px;border-radius:12px;border:1px solid rgba(0,0,0,.15);font:inherit;background:rgba(255,255,255,.75);color:#2b2233}
 .sw{display:inline-block;width:30px;height:30px;border-radius:50%;margin:4px 6px 4px 0;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25);cursor:pointer}
 .sw.on{box-shadow:0 0 0 2px #ff7fa8}
 .fl{position:fixed;font-size:26px;pointer-events:none;z-index:5;animation:up 1.5s ease-out forwards}
