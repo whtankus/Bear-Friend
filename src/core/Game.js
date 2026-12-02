@@ -10,20 +10,21 @@ import { MeadowLife } from '../world/MeadowLife.js';
 import { Petals } from '../world/Petals.js';
 import { LivingRoom } from '../world/LivingRoom.js';
 import { DayNightCycle } from '../world/DayNightCycle.js';
-import { BearFactory, applyBearColor } from '../characters/Bear.js';
+import { WorldExtras } from '../world/WorldExtras.js';
+import { BearFactory, applyBearAccessory, applyBearColor } from '../characters/Bear.js';
 import { Bunny } from '../characters/Bunny.js';
+import { CompanionController } from '../characters/CompanionController.js';
 import { MemorySpark } from '../characters/MemorySpark.js';
 import { Player } from '../player/Player.js';
 import { PlayerInput } from '../player/PlayerInput.js';
 import { CameraController } from '../camera/CameraController.js';
 import { AudioManager } from '../systems/AudioManager.js';
 import { SaveManager } from '../systems/SaveManager.js';
-import { MultiplayerManager } from '../systems/MultiplayerManager.js';
 import { QuestManager } from '../systems/QuestManager.js';
 import { CollectibleManager } from '../systems/CollectibleManager.js';
 import { ParticleSystem } from '../systems/ParticleSystem.js';
+import { InteractionManager } from '../systems/InteractionManager.js';
 import { Emotes } from '../interactions/Emotes.js';
-import { Chant } from '../interactions/Chant.js';
 import { Menus } from '../ui/Menus.js';
 import { HUD } from '../ui/HUD.js';
 import { applySettings } from '../ui/Settings.js';
@@ -37,9 +38,8 @@ const WORLD_SEED = 7;
 // collaborators from it lazily, so construction order only matters where it
 // feeds the seeded RNG (see the notes below).
 export class Game {
-  constructor({ onFatalError, account } = {}) {
+  constructor({ onFatalError } = {}) {
     this.onFatalError = onFatalError;
-    this.account = account || null;
     this.disposer = new Disposer();
     this._disposed = false;
     try {
@@ -74,15 +74,21 @@ export class Game {
     this.meadowLife = new MeadowLife(this.scene, this.terrain);
     this.environment.gardenObjects.push(...this.meadowLife.objects);
     this.environment.colliders.push(...this.meadowLife.animals.map((animal) => ({ x: animal.userData.baseX, z: animal.userData.baseZ, r: .68 })) );
-    this.environment.details.platforms.push(...this.meadowLife.platforms);
+    // the connected home, paths, dock, extra trees and bush life, then the walkable
+    // surfaces (bridge deck, dock, stepping stones) become part of the ground height
+    this.extras = new WorldExtras(this);
+    this.environment.gardenObjects.push(...this.extras.objects);
+    this.environment.colliders.push(...this.meadowLife.colliders, ...this.extras.colliders);
+    this.terrain.platforms.push(...this.meadowLife.surfaces, ...this.extras.surfaces);
 
     // characters
     this.shared = createShared();
     this.bearFactory = new BearFactory(this.scene, this.shared);
     this.playerBear = this.bearFactory.makeBear(0xa1704a, 0xdcb78f, false, 0, 0x7e5236);
-    // Keep the original white bunny companion; the extra white bear is removed.
+    this.companionBear = this.bearFactory.makeBear(0xfff3e4, 0xf3e3d0, true, 1.7, 0xdcc9b4);
+    this.companion = new CompanionController(this.companionBear, this.terrain);
+    this.companion.reset();
     this.bunny = new Bunny(this.scene, this.bearFactory, this.terrain, this.rng);
-    this.bunny.reset();
 
     this.petals = new Petals(this.scene, this.rng, this.terrain);
     this.room = new LivingRoom(this.scene, this.shared);
@@ -107,14 +113,15 @@ export class Game {
 
     // systems and UI
     this.audio = new AudioManager({ disposer: this.disposer, rng: this.rng });
-    this.save = new SaveManager({ account: this.account });
-    this.multiplayer = this.account?.client ? new MultiplayerManager(this, this.account) : null;
-    this.disposer.on(window, 'pagehide', () => { void this.save.flush(); });
+    this.save = new SaveManager();
     this.quests = new QuestManager(this);
     this.emotes = new Emotes(this);
     this.menus = new Menus(this);
     this.hud = new HUD(this);
-    this.chant = new Chant(this);
+    this.interaction = new InteractionManager(this);
+    this.fadeEl = document.getElementById('fade');
+    this._fading = false;
+    this._doorCd = 0;
     this.collectibles = new CollectibleManager(this);
 
     // initial state
@@ -122,6 +129,7 @@ export class Game {
     this.cameraRig.snapTo(P.x, P.y, P.z);
     this.setMode('room');
     applyBearColor(this.playerBear, this.save.data.fur);
+    applyBearAccessory(this.playerBear, this.save.data.acc || 0);
     applySettings(this);
     this.hud.refresh();
 
@@ -141,22 +149,60 @@ export class Game {
   }
 
   // Switch between the living room ('room') and the meadow ('garden').
-  setMode(mode) {
+  // spawn: { x, z, face } (optional). Garden spawns in front of the home's door,
+  // the room spawns just inside its door.
+  setMode(mode, spawn) {
+    if (this.interaction) this.interaction.standUp();
     const P = this.player.physics;
+    const sp = spawn || (mode === 'room' ? { x: 0, z: 5, face: Math.PI } : this.extras.spawn);
     this.terrain.mode = mode;
-    if (this.chant) this.chant.reset();
     this.environment.setGardenVisible(mode === 'garden');
     this.room.group.visible = mode === 'room';
+    if (mode === 'room') {
+      // Keep sky clouds & stars visible outside LivingRoom's windows and open door
+      this.environment.stars.visible = true;
+      this.environment.clouds.forEach((c) => { c.visible = true; });
+    }
     this.petals.points.visible = mode === 'garden';
-    this.scene.fog.density = mode === 'room' ? 0 : .009;
-    P.resetTo(0, 5);
-    this.bunny.reset();
-    this.bunny.setColliders(mode === 'room' ? this.room.colliders : this.environment.colliders);
+    this.scene.fog.density = mode === 'room' ? .0045 : .0085;
+    P.resetTo(sp.x, sp.z);
+    P.face = P.pf = sp.face;
+    this.companion.reset(sp.x - 2.5, sp.z + 2.5);
+    this.bunny.reset(sp.x + 3, sp.z + 3);
+    this.cameraRig.lookBehind(sp.face);
     this.cameraRig.snapTo(P.x, P.y, P.z);
     this.hud.setModeLabel(mode);
     this.collectibles.scatterAll();
-    if (mode === 'room') this.dayNight.apply(.28);
+    this.dayNight.apply(this.dayNight.t);
     this.spark.placeNear(P.x, P.y, P.z);
+  }
+
+  // Walk through a door: fade out, switch between the room and the meadow, fade in.
+  travel(mode) {
+    if (this._fading || this._disposed) return;
+    const from = this.terrain.mode;
+    if (mode === from) return;
+    if (this.interaction) this.interaction.standUp();
+    const spawn = mode === 'room' ? { x: 0, z: 7.6, face: Math.PI } : this.extras.spawn;
+    const enter = () => {
+      this.setMode(mode, spawn);
+      if (mode === 'garden') this.quests.track('visit');
+    };
+    this.audio.door();
+    this._doorCd = 1.6;
+    if (!this.fadeEl) { enter(); return; }
+    this._fading = true;
+    this.fadeEl.style.opacity = '1';
+    this.disposer.timeout(() => {
+      enter();
+      this.fadeEl.style.opacity = '0';
+      this.disposer.timeout(() => { this._fading = false; }, 380);
+    }, 380);
+  }
+
+  // Footstep surface under (x, z) for the audio and wading.
+  surfaceAt(x, z) {
+    return this.terrain.mode === 'room' ? 'floor' : this.extras.surfaceAt(x, z);
   }
 
   resize() {
@@ -170,22 +216,47 @@ export class Game {
   _frame(dt, alpha, tm) {
     const terrain = this.terrain, P = this.player.physics, mode = terrain.mode;
     this.player.update(dt, alpha, tm);
-    if (this.multiplayer) this.multiplayer.update(dt, tm);
     const { ix, iy, iz } = this.player;
     const bx = terrain.boundX, bz = terrain.boundZ;
+    const sitting = !!(this.interaction && this.interaction.sitting);
+    const sp = Math.hypot(P.vx, P.vz);
+    const sprinting = !sitting && this.player._axes.run && sp > 5.4;
+
+    this.companion.update(dt, tm, ix, iz, P.face, bx, bz, this.emotes, sitting);
     this.bunny.update(dt, ix, iz, bx, bz);
     this.petals.update(dt, tm, ix, iz);
-    if (mode === 'room') this.room.animate(tm);
-    this.collectibles.update(tm);
+    this.collectibles.update(tm, dt);
     this.particles.update(dt);
-    this.chant.update(dt);
-    if (mode === 'garden') this.dayNight.update(dt);
+    this.dayNight.update(dt);
     const night = this.dayNight.night;
+    if (mode === 'room') {
+      // Keep indoor lighting cozy and balanced instead of flooding the room with harsh outdoor sun
+      this.lights.hemi.intensity *= .56;
+      this.lights.sun.intensity *= .42;
+      this.room.animate(tm, night);
+    }
     this.environment.animate(dt, tm, night, ix, iz, mode);
-    this.meadowLife.update(dt, tm, ix, iz, mode);
+    this.meadowLife.update(dt, tm, ix, iz, mode, sprinting);
     this.environment.updateFireflies(dt, tm, ix, iz, mode, night);
+    if (mode === 'garden') this.extras.update(dt, tm, night, ix, iy, iz, sp > 1);
+    this.interaction.update(dt, tm);
+    this.quests.checkLandmarks(P.x, P.z, mode);
+
+    this._doorCd = Math.max(0, this._doorCd - dt);
+    if (!this._fading && this._doorCd <= 0) {
+      if (mode === 'garden' && this.extras.nearHomeDoor(P.x, P.z)) this.travel('room');
+      else if (mode === 'room' && P.z > 9.4 && Math.abs(P.x) < 2.2) this.travel('garden');
+    }
+    const weather = this.environment.weather.state;
+    this.hud.updateStatus(mode, this.dayNight, weather, mode === 'garden' ? this.extras.zoneAt(P.x, P.z) : '🏠 Bear Home');
+    this.audio.ambient(dt, {
+      indoors: mode === 'room', night,
+      water: mode === 'garden' ? this.extras.waterProximity(ix, iz) : 0,
+      rain: mode === 'garden' ? (weather === 'rain' ? 1 : weather === 'drizzle' ? .55 : 0) : 0,
+      fire: mode === 'garden' ? this.extras.campfireProximity(ix, iz) : 0,
+    });
     this.spark.update(dt, tm, ix, iy, iz, P.face, this.collectibles.items, night);
-    this.cameraRig.update(dt, ix, iy, iz);
+    this.cameraRig.update(dt, ix, iy, iz, { running: sprinting, sitting });
     this.dayNight.followPlayer(ix, iz);
     this.environment.driftClouds(dt);
     this.renderer.render(this.scene, this.camera);
@@ -197,8 +268,6 @@ export class Game {
     if (this._disposed) return;
     this._disposed = true;
     if (this.loop) this.loop.dispose();
-    if (this.save) void this.save.flush();
-    if (this.multiplayer) this.multiplayer.dispose();
     this.disposer.dispose();
     if (this.scene) {
       this.scene.traverse((obj) => {

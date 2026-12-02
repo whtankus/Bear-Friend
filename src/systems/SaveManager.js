@@ -41,6 +41,11 @@ export function sanitizeSave(raw) {
   q.rq = cleanStrings(raw.rq, q.rq);
   q.sent = cleanMap(raw.sent, (x) => (x ? 1 : 0));
   q.fur = Number.isInteger(raw.fur) && raw.fur >= 0 ? raw.fur : 0;
+  if ('acc' in raw) q.acc = Number.isInteger(raw.acc) && raw.acc >= 0 ? raw.acc : 0;
+  if ('bond' in raw) q.bond = Math.max(0, num(raw.bond, 0));
+  if ('berries' in raw) q.berries = Math.max(0, Math.floor(num(raw.berries, 0)));
+  if ('disc' in raw) q.disc = cleanMap(raw.disc, (x) => (x ? 1 : 0));
+  if ('mail' in raw) q.mail = cleanMap(raw.mail, (x) => (x ? 1 : 0));
   if (isObject(raw.set)) {
     const s = raw.set, d = DEFAULT_SETTINGS;
     for (const k of ['snd', 'mus', 'sh', 'hq', 'cyc']) if (k in s) q.set[k] = s[k] ? 1 : 0;
@@ -56,55 +61,12 @@ export function sanitizeSave(raw) {
 // Progress, quests, care points, friends and settings, kept in localStorage.
 // `data` is the single live object the rest of the game reads and mutates.
 export class SaveManager {
-  constructor({ account = null } = {}) {
-    this.account = account;
-    this._cloudRevision = Math.max(0, Number(account?.profile?.cloudSave?.revision) || 0);
-    this._cloudTimer = null;
-    this._writeQueue = Promise.resolve();
+  constructor() {
     let raw = null;
     try { raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch (err) { /* corrupt or blocked */ }
-    this.data = sanitizeSave(account?.profile?.cloudSave?.save_data || raw);
+    this.data = sanitizeSave(raw);
   }
   save() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data)); } catch (err) { /* quota or blocked */ }
-    if (!this.account?.client || !this.account?.user?.id) return;
-    if (this._cloudTimer) clearTimeout(this._cloudTimer);
-    this._cloudTimer = setTimeout(() => {
-      this._cloudTimer = null;
-      void this.flush();
-    }, 750);
-  }
-
-  flush() {
-    if (this._cloudTimer) {
-      clearTimeout(this._cloudTimer);
-      this._cloudTimer = null;
-    }
-    const client = this.account?.client;
-    const userId = this.account?.user?.id;
-    if (!client || !userId) return this._writeQueue;
-    const snapshot = JSON.parse(JSON.stringify(this.data));
-    this._writeQueue = this._writeQueue.then(async () => {
-      if (this.account?.user?.id !== userId) return;
-      const nextRevision = this._cloudRevision + 1;
-      const { error } = await client.from('bear_friend_game_saves').upsert({
-        user_id: userId,
-        save_data: snapshot,
-        revision: nextRevision,
-        updated_at: new Date().toISOString(),
-      }, { onConflict: 'user_id' });
-      if (error) {
-        console.warn('Bear-Friend cloud save failed; local progress is preserved:', error.message || error);
-        return;
-      }
-      this._cloudRevision = nextRevision;
-    }).catch((error) => {
-      console.warn('Bear-Friend cloud save queue failed:', error?.message || error);
-    });
-    return this._writeQueue;
-  }
-
-  dispose() {
-    return this.flush();
   }
 }
