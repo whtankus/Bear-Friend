@@ -1,6 +1,6 @@
 # Bear-Friend
 
-A browser-based 3D exploration game with a cosy home, living meadow, online player accounts, username search, friend requests and shared-world invitations. The current Batch 1 build brings together a cosy living room, a living meadow, a bear player character, a bunny companion, a Memory Spark, emotes, daily quests, collectibles, a friends panel, audio, settings and local progress saving.
+A browser-based 3D exploration game with a cosy home, living meadow, an account-first login screen, online player accounts, username search, friend requests and shared-world invitations. The current Batch 1 build brings together a cosy living room, a living meadow, a bear player character, a bunny companion, a Memory Spark, emotes, daily quests, collectibles, a friends panel, audio, settings and local progress saving.
 
 ## Technology
 
@@ -9,6 +9,7 @@ A browser-based 3D exploration game with a cosy home, living meadow, online play
 - Vite 7
 - GitHub Pages for static website hosting
 - Supabase Auth, PostgreSQL and Realtime for online accounts, friends, presence and shared-world sessions
+- Players must register or log in on the welcome screen before the game world loads
 
 ## Requirements
 
