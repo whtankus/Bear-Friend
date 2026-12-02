@@ -54,8 +54,14 @@ export class Player {
       }
     }
     if (P.ev) {
-      if (P.ev === 'j') { g.audio.tone(420, .18, .05, 'sine', 0, 1.7); g.quests.track('jump'); }
-      else g.audio.tone(170, .09, .04, 'triangle', 0, .6);
+      if (P.ev === 'j') {
+        g.audio.tone(420, .18, .05, 'sine', 0, 1.7);
+        g.quests.track('jump');
+        g.particles?.burst(ix, iy + .12, iz, 0xfff0c2, 5, 1.15, 5.5, .48);
+      } else {
+        g.audio.tone(170, .09, .04, 'triangle', 0, .6);
+        g.particles?.burst(ix, iy + .08, iz, 0xe8d6c5, 7, 1.25, 7, .62);
+      }
       P.ev = null;
     }
   }

@@ -21,6 +21,7 @@ import { SaveManager } from '../systems/SaveManager.js';
 import { MultiplayerManager } from '../systems/MultiplayerManager.js';
 import { QuestManager } from '../systems/QuestManager.js';
 import { CollectibleManager } from '../systems/CollectibleManager.js';
+import { ParticleSystem } from '../systems/ParticleSystem.js';
 import { Emotes } from '../interactions/Emotes.js';
 import { Chant } from '../interactions/Chant.js';
 import { Menus } from '../ui/Menus.js';
@@ -88,6 +89,7 @@ export class Game {
     this.dayNight = new DayNightCycle({
       scene: this.scene, hemi: this.lights.hemi, sun: this.lights.sun, cloudMaterial: this.environment.cloudMaterial });
     this.spark = new MemorySpark(this.scene);
+    this.particles = new ParticleSystem(this.scene);
 
     // player, camera, input
     this.cameraRig = new CameraController(this.camera, this.terrain);
@@ -175,6 +177,7 @@ export class Game {
     this.petals.update(dt, tm, ix, iz);
     if (mode === 'room') this.room.animate(tm);
     this.collectibles.update(tm);
+    this.particles.update(dt);
     this.chant.update(dt);
     if (mode === 'garden') this.dayNight.update(dt);
     const night = this.dayNight.night;
