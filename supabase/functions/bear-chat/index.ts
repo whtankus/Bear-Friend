@@ -18,6 +18,7 @@ const hasProfanity = (text: string) => {
 };
 const containsContactInfo = (text: string) =>
   /(?:https?:\/\/|www\.)/i.test(text)
+  || /\b(?:[a-z0-9-]+\.)+(?:com|net|org|io|gg|co|in|app|dev|edu|gov|me|xyz)(?:\/\S*)?\b/i.test(text)
   || /\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/i.test(text)
   || /(?:^|\D)(?:\+?\d[\d\s().-]{7,}\d)(?:\D|$)/.test(text);
 
