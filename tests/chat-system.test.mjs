@@ -17,7 +17,7 @@ const remote = { root: { position: { x: 3, y: 0, z: 4 } } };
 const calls = [];
 const online = {
   user: { id: 'local-user' },
-  worldChannel: {},
+  worldChannel: { send: async (event) => { calls.push({ typing: event }); } },
   worldRoomId: 'room-123',
   remotePlayers: new Map([['friend-user', remote]]),
   client: { functions: { invoke: async (name, options) => {
@@ -39,6 +39,10 @@ assert.equal(chat.isNear('friend-user'), true);
 assert.equal(chat.isNear('missing-user'), false);
 
 await chat.open({ id: 'friend-user', username: 'Mochi' });
+chat.sendTyping();
+assert.equal(calls.at(-1).typing.event, 'typing');
+chat.receiveTyping({ from: 'friend-user', to: 'local-user' });
+assert.equal(chat.bubbles.get('friend-user').element.textContent, '🐾 typing…');
 const sent = await chat.send('Hello, friend!');
 assert.equal(sent.message, 'Hello, friend!');
 assert.equal(calls.at(-1).name, 'bear-chat');
