@@ -97,3 +97,36 @@ end;
 $$;
 revoke all on function public.consume_bear_chat_rate_limit() from public, anon;
 grant execute on function public.consume_bear_chat_rate_limit() to authenticated;
+
+-- Accepted shared-world invitations remain valid after their five-minute
+-- response window; only pending invitations expire.
+drop policy if exists "Friend invite participants can read their world channel" on realtime.messages;
+create policy "Friend invite participants can read their world channel"
+on realtime.messages for select to authenticated
+using (
+  realtime.messages.extension in ('broadcast','presence')
+  and exists (
+    select 1 from public.world_invites i
+    where (select realtime.topic()) = 'bear-friend-world:' || i.room_id::text
+      and (select auth.uid()) in (i.host_id, i.guest_id)
+      and (
+        i.status = 'accepted'
+        or (i.status = 'pending' and i.expires_at > now())
+      )
+  )
+);
+drop policy if exists "Friend invite participants can publish to their world channel" on realtime.messages;
+create policy "Friend invite participants can publish to their world channel"
+on realtime.messages for insert to authenticated
+with check (
+  realtime.messages.extension in ('broadcast','presence')
+  and exists (
+    select 1 from public.world_invites i
+    where (select realtime.topic()) = 'bear-friend-world:' || i.room_id::text
+      and (select auth.uid()) in (i.host_id, i.guest_id)
+      and (
+        i.status = 'accepted'
+        or (i.status = 'pending' and i.expires_at > now())
+      )
+  )
+);
