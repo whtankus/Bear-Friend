@@ -21,6 +21,7 @@ export class OnlineService {
     this.outgoing = [];
     this.invites = [];
     this.searchResults = [];
+    this.relationshipIds = new Set();
     this.message = '';
     this.onChange = null;
     this.socialChannel = null;
@@ -147,11 +148,7 @@ export class OnlineService {
       .ilike('username', '%' + String(query).trim().replace(/[%_]/g, '\\$&') + '%')
       .neq('id', this.user.id).order('username').limit(12);
     if (error) throw error;
-    const ids = new Set([
-      ...this.friends.map((f) => f.id),
-      ...this.incoming.map((r) => r.sender_id),
-      ...this.outgoing.map((r) => r.receiver_id),
-    ]);
+    const ids = this.relationshipIds;
     this.searchResults = (data || []).filter((p) => !ids.has(p.id));
     return this.searchResults;
   }
@@ -252,6 +249,7 @@ export class OnlineService {
     if (requests.error) throw requests.error;
     if (invitations.error) throw invitations.error;
     const rows = requests.data || [];
+    this.relationshipIds = new Set(rows.map((r) => r.sender_id === uid ? r.receiver_id : r.sender_id));
     this.incoming = rows.filter((r) => r.receiver_id === uid && r.status === 'pending');
     this.outgoing = rows.filter((r) => r.sender_id === uid && r.status === 'pending');
     const requestIds = [...new Set([...this.incoming.map((r) => r.sender_id), ...this.outgoing.map((r) => r.receiver_id)])];
@@ -269,11 +267,6 @@ export class OnlineService {
       this.friends = data || [];
     } else this.friends = [];
     this.invites = invitations.data || [];
-    for (const invite of this.invites) {
-      if (invite.host_id === uid && invite.status === 'accepted' && !this.worldChannel) {
-        await this._startWorld(invite.room_id, 'host');
-      }
-    }
     this._notify();
   }
 
