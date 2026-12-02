@@ -16,6 +16,7 @@ export class OnlineService {
     this.user = null;
     this.profile = null;
     this.friends = [];
+    this.onlineIds = new Set();
     this.incoming = [];
     this.outgoing = [];
     this.invites = [];
@@ -23,6 +24,8 @@ export class OnlineService {
     this.message = '';
     this.onChange = null;
     this.socialChannel = null;
+    this.presenceChannel = null;
+    this.onlineIds = new Set();
     this.worldChannel = null;
     this.worldRoomId = null;
     this.worldRole = null;
@@ -58,6 +61,7 @@ export class OnlineService {
     if (error) this.message = error.message;
     this.profile = data || null;
     await this._watchSocial();
+    await this._watchPresence();
     await this.refreshSocial();
     this._notify();
   }
@@ -71,7 +75,9 @@ export class OnlineService {
     this.invites = [];
     this.searchResults = [];
     if (this.socialChannel && this.client) this.client.removeChannel(this.socialChannel);
+    if (this.presenceChannel && this.client) this.client.removeChannel(this.presenceChannel);
     this.socialChannel = null;
+    this.presenceChannel = null;
     this.leaveWorld(false);
   }
 
@@ -185,6 +191,28 @@ export class OnlineService {
     this._notify();
   }
 
+  async _watchPresence() {
+    if (!this.user) return;
+    if (this.presenceChannel) await this.client.removeChannel(this.presenceChannel);
+    this.presenceChannel = this.client.channel('bear-friend-online', {
+      config: { presence: { key: this.user.id } },
+    });
+    this.presenceChannel
+      .on('presence', { event: 'sync' }, () => {
+        const state = this.presenceChannel.presenceState();
+        this.onlineIds = new Set(Object.values(state).flat().map((item) => item.userId).filter(Boolean));
+        this._notify();
+      })
+      .subscribe(async (status) => {
+        if (status === 'SUBSCRIBED') {
+          await this.presenceChannel.track({
+            userId: this.user.id,
+            username: this.profile?.username || 'Bear',
+          });
+        }
+      });
+  }
+
   async _watchSocial() {
     if (!this.user) return;
     if (this.socialChannel) await this.client.removeChannel(this.socialChannel);
@@ -280,7 +308,8 @@ export class OnlineService {
       bear.root.name = 'remote-bear-' + payload.userId;
       this.remotePlayers.set(payload.userId, bear);
     }
-    bear.root.position.set(Number(payload.x) || 0, Number(payload.y) || 0, Number(payload.z) || 0);
+    bear.target = { x: Number(payload.x) || 0, y: Number(payload.y) || 0, z: Number(payload.z) || 0 };
+    if (!bear._positioned) { bear.root.position.set(bear.target.x, bear.target.y, bear.target.z); bear._positioned = true; }
     bear.root.rotation.y = Number(payload.face) || 0;
     bear.body.rotation.z = Number(payload.tilt) || 0;
     bear.remoteUsername = String(payload.username || 'Bear').slice(0, 20);
@@ -305,6 +334,9 @@ export class OnlineService {
       tilt: Math.sin(performance.now() * .006) * Math.min(.08, Math.hypot(p.vx, p.vz) * .008),
     };
     this.worldChannel.send({ type: 'broadcast', event: 'state', payload });
+    for (const bear of this.remotePlayers.values()) {
+      if (bear.target) bear.root.position.lerp(bear.target, Math.min(1, dt * 12));
+    }
   }
 
   async leaveWorld(restore = true) {
