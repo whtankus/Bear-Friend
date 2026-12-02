@@ -48,13 +48,13 @@ create policy "Friends can read their chat history" on public.bear_chat_messages
     and exists (
       select 1 from public.friend_requests f
       where f.status = 'accepted'
-        and ((f.sender_id = sender_id and f.receiver_id = recipient_id)
-          or (f.sender_id = recipient_id and f.receiver_id = sender_id))
+        and ((f.sender_id = public.bear_chat_messages.sender_id and f.receiver_id = public.bear_chat_messages.recipient_id)
+          or (f.sender_id = public.bear_chat_messages.recipient_id and f.receiver_id = public.bear_chat_messages.sender_id))
     )
     and not exists (
       select 1 from public.bear_chat_blocks b
-      where (b.blocker_id = (select auth.uid()) and b.blocked_id = case when sender_id = (select auth.uid()) then recipient_id else sender_id end)
-         or (b.blocked_id = (select auth.uid()) and b.blocker_id = case when sender_id = (select auth.uid()) then recipient_id else sender_id end)
+      where (b.blocker_id = (select auth.uid()) and b.blocked_id = case when public.bear_chat_messages.sender_id = (select auth.uid()) then public.bear_chat_messages.recipient_id else public.bear_chat_messages.sender_id end)
+         or (b.blocked_id = (select auth.uid()) and b.blocker_id = case when public.bear_chat_messages.sender_id = (select auth.uid()) then public.bear_chat_messages.recipient_id else public.bear_chat_messages.sender_id end)
     )
   );
 
