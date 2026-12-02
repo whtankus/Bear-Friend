@@ -13,8 +13,7 @@ export const BEAR_ACCESSORIES = [
   { id: 'crown', name: 'Starlight Crown', icon: '👑', req: 100 },
 ];
 
-// Builds the placeholder character meshes from the prototype: a brown bear and a
-// cream bear with a pink bow (and, via blob(), the white bunny).
+// Builds the player's bear and the white bunny's shared cartoon-style character meshes.
 export class BearFactory {
   constructor(scene, shared) {
     this.scene = scene;
