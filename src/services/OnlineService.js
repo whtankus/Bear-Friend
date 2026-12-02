@@ -263,7 +263,7 @@ export class OnlineService {
 
   async _startWorld(roomId, role) {
     if (!this.user || this.worldRoomId === roomId && this.worldChannel) return;
-    this.leaveWorld(false);
+    await this.leaveWorld(false);
     this.worldRoomId = roomId;
     this.worldRole = role;
     this.joinedAsGuest = role === 'guest';
@@ -272,7 +272,7 @@ export class OnlineService {
       this.returnPoint = { mode: this.game.terrain.mode, x: p.x, z: p.z, face: p.face };
     }
     this.worldChannel = this.client.channel('bear-friend-world:' + roomId, {
-      config: { broadcast: { self: false }, presence: { key: this.user.id } },
+      config: { private: true, broadcast: { self: false }, presence: { key: this.user.id } },
     });
     this.worldChannel
       .on('broadcast', { event: 'state' }, ({ payload }) => this._receiveWorldState(payload))
@@ -348,8 +348,11 @@ export class OnlineService {
     for (const bear of this.remotePlayers.values()) {
       this.game.scene.remove(bear.root);
       bear.root.traverse((obj) => {
+        if (obj.geometry && obj.geometry !== this.game.bearFactory.sphere) obj.geometry.dispose();
+        const shared = this.game.bearFactory;
+        const sharedMaterials = new Set([shared.nose, shared.eye, shared.inner, shared.cheek, shared.pad, shared.white, shared.bowMat]);
         const materials = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
-        materials.forEach((material) => material.dispose());
+        materials.forEach((material) => { if (!sharedMaterials.has(material)) material.dispose(); });
       });
     }
     this.remotePlayers.clear();
@@ -364,7 +367,9 @@ export class OnlineService {
   dispose() {
     this.disposed = true;
     if (this.socialChannel && this.client) this.client.removeChannel(this.socialChannel);
+    if (this.presenceChannel && this.client) this.client.removeChannel(this.presenceChannel);
     this.socialChannel = null;
-    void this.leaveWorld(false);
+    this.presenceChannel = null;
+    if (this.client) void this.leaveWorld(false);
   }
 }
