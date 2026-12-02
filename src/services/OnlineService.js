@@ -29,9 +29,13 @@ export class OnlineService {
     this.worldChannel = null;
     this.worldRoomId = null;
     this.worldRole = null;
+    this.worldHostId = null;
+    this.worldHostSeen = false;
     this.worldElapsed = 0;
     this.remotePlayers = new Map();
     this.joinedAsGuest = false;
+    this.worldHostId = null;
+    this.worldHostSeen = false;
     this.returnPoint = null;
     this.disposed = false;
     this.ready = this._initialise();
@@ -195,7 +199,7 @@ export class OnlineService {
     const { error } = await this.client.from('world_invites')
       .update({ status }).eq('id', invite.id).eq('status', 'pending');
     if (error) throw error;
-    if (status === 'accepted') await this._startWorld(invite.room_id, 'guest');
+    if (status === 'accepted') await this._startWorld(invite.room_id, 'guest', invite.host_id);
     await this.refreshSocial();
     this.message = status === 'accepted' ? 'Joining your friend’s world…' : 'Invitation declined.';
     this._notify();
@@ -273,11 +277,13 @@ export class OnlineService {
     this._notify();
   }
 
-  async _startWorld(roomId, role) {
+  async _startWorld(roomId, role, hostId = this.user?.id) {
     if (!this.user || this.worldRoomId === roomId && this.worldChannel) return;
     await this.leaveWorld(false);
     this.worldRoomId = roomId;
     this.worldRole = role;
+    this.worldHostId = hostId;
+    this.worldHostSeen = role === 'host';
     this.joinedAsGuest = role === 'guest';
     if (this.joinedAsGuest) {
       const p = this.game.player.physics;
@@ -288,7 +294,18 @@ export class OnlineService {
     });
     this.worldChannel
       .on('broadcast', { event: 'state' }, ({ payload }) => this._receiveWorldState(payload))
-      .on('presence', { event: 'sync' }, () => this._notify())
+      .on('presence', { event: 'sync' }, () => {
+        const state = this.worldChannel.presenceState();
+        const ids = Object.values(state).flat().map((item) => item.userId).filter(Boolean);
+        if (ids.includes(this.worldHostId)) this.worldHostSeen = true;
+        else if (this.joinedAsGuest && this.worldHostSeen) {
+          this.message = 'The host left the shared world.';
+          void this.leaveWorld(true);
+          this._notify();
+          return;
+        }
+        this._notify();
+      })
       .subscribe(async (status) => {
         if (status === 'SUBSCRIBED') {
           await this.worldChannel.track({
