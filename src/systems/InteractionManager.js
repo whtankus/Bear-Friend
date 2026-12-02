@@ -44,8 +44,6 @@ export class InteractionManager {
       if (d <= maxD) candidates.push({ id, label, icon, x, z, d, data });
     };
 
-    const mp = g.companionBear.root.position;
-    push('companion', this._hasBerries() ? 'Give berry to Mochi' : 'Pet Mochi', this._hasBerries() ? '🍓' : '💗', mp.x, mp.z, 2.7);
     const bp = g.bunny.group.position;
     push('bunny', this._hasBerries() ? 'Give berry to Bunny' : 'Pet Bunny', this._hasBerries() ? '🍓' : '🐰', bp.x, bp.z, 2.6);
 
