@@ -38,16 +38,23 @@ export class OnlineService {
   }
 
   async _initialise() {
-    const { data } = await this.client.auth.getSession();
-    if (data.session) await this._setUser(data.session.user);
     this.client.auth.onAuthStateChange((_event, session) => {
       if (this.disposed) return;
-      if (session?.user) void this._setUser(session.user);
-      else {
+      if (session?.user) {
+        void this._setUser(session.user).catch((error) => { this.message = error.message; this._notify(); });
+      } else {
         this._clearUser();
         this._notify();
       }
     });
+    try {
+      const { data, error } = await this.client.auth.getSession();
+      if (error) throw error;
+      if (data.session) await this._setUser(data.session.user);
+    } catch (error) {
+      this.message = error?.message || 'Could not connect to the online service.';
+      this._notify();
+    }
   }
 
   _notify() { if (typeof this.onChange === 'function') this.onChange(); }
@@ -87,7 +94,10 @@ export class OnlineService {
     const { data, error } = await this.client.auth.signUp({
       email: String(email).trim(),
       password,
-      options: { data: { username: clean, display_name: clean } },
+      options: {
+        data: { username: clean, display_name: clean },
+        emailRedirectTo: globalThis.location?.href?.split('#')[0],
+      },
     });
     if (error) throw error;
     if (data.session) await this._setUser(data.user);
@@ -167,8 +177,10 @@ export class OnlineService {
 
   async inviteToWorld(guestId) {
     if (!this.user) throw new Error('Sign in first.');
+    const roomId = this.worldRole === 'host' ? this.worldRoomId : null;
+    const inviteRow = { host_id: this.user.id, guest_id: guestId, ...(roomId ? { room_id: roomId } : {}) };
     const { data, error } = await this.client.from('world_invites')
-      .insert({ host_id: this.user.id, guest_id: guestId })
+      .insert(inviteRow)
       .select('id, host_id, guest_id, room_id, status, expires_at').single();
     if (error) throw error;
     await this._startWorld(data.room_id, 'host');
@@ -216,10 +228,10 @@ export class OnlineService {
     if (this.socialChannel) await this.client.removeChannel(this.socialChannel);
     this.socialChannel = this.client.channel('bear-friend-social:' + this.user.id)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'friend_requests' }, () => {
-        void this.refreshSocial();
+        void this.refreshSocial().catch((error) => { this.message = error.message; this._notify(); });
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'world_invites' }, () => {
-        void this.refreshSocial();
+        void this.refreshSocial().catch((error) => { this.message = error.message; this._notify(); });
       })
       .subscribe();
   }
