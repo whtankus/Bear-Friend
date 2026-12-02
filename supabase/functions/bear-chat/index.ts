@@ -108,9 +108,9 @@ Deno.serve(async (req: Request) => {
       const { data, error } = await admin.from('bear_chat_messages').select('id,sender_id,recipient_id,message,created_at')
         .eq('room_id', roomId)
         .or('and(sender_id.eq.' + userId + ',recipient_id.eq.' + friendId + '),and(sender_id.eq.' + friendId + ',recipient_id.eq.' + userId + ')')
-        .order('created_at', { ascending: true }).limit(30);
+        .order('created_at', { ascending: false }).limit(30);
       if (error) throw error;
-      return respond(200, { ok: true, messages: data || [] });
+      return respond(200, { ok: true, messages: (data || []).reverse() });
     }
 
     if (action !== 'send') return respond(400, { error: 'Unknown chat action.' });
@@ -134,6 +134,8 @@ Deno.serve(async (req: Request) => {
     try {
       const result = await channel.httpSend('chat', {
         ...saved,
+        from: userId,
+        to: friendId,
         username: profile?.username || 'Bear',
       });
       if (!result.success) throw new Error(result.error || 'Could not deliver the chat message.');
