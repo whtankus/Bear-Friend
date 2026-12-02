@@ -152,6 +152,13 @@ export class ChatSystem {
     }
   }
 
+  onWorldLeft() {
+    this.activeFriend = null;
+    this.messages = [];
+    for (const bubble of this.bubbles.values()) bubble.element.remove();
+    this.bubbles.clear();
+  }
+
   dispose() {
     this.disposed = true;
     for (const bubble of this.bubbles.values()) bubble.element.remove();
