@@ -98,30 +98,33 @@ export class OnlineService {
     this.leaveWorld(false);
   }
 
-  async signUp({ email, password, username }) {
+  async signUp({ password, username }) {
     const clean = String(username || '').trim().toLowerCase();
     if (!/^[a-z0-9_]{3,20}$/.test(clean)) throw new Error('Username must be 3–20 characters: letters, numbers or underscores.');
-    const { data, error } = await this.client.auth.signUp({
-      email: String(email).trim(),
-      password,
-      options: {
-        data: { username: clean, display_name: clean },
-        emailRedirectTo: globalThis.location?.href?.split('#')[0],
-      },
+    if (String(password || '').length < 8) throw new Error('Password must be at least 8 characters.');
+    const { data, error } = await this.client.functions.invoke('username-auth', {
+      body: { action: 'signup', username: clean, password },
     });
     if (error) throw error;
-    if (data.session) await this._setUser(data.user);
-    else { this.message = 'Check your email to confirm your account, then log in.'; this._notify(); }
-    return data;
+    if (data?.error) throw new Error(data.error);
+    return this.signIn({ username: clean, password });
   }
 
-  async signIn({ email, password }) {
-    const { data, error } = await this.client.auth.signInWithPassword({
-      email: String(email).trim(), password,
+  async signIn({ username, password }) {
+    const clean = String(username || '').trim().toLowerCase();
+    if (!/^[a-z0-9_]{3,20}$/.test(clean)) throw new Error('Enter a valid username.');
+    const { data, error } = await this.client.functions.invoke('username-auth', {
+      body: { action: 'login', username: clean, password },
     });
     if (error) throw error;
-    await this._setUser(data.user);
-    return data;
+    if (data?.error) throw new Error(data.error);
+    const { data: sessionData, error: sessionError } = await this.client.auth.setSession({
+      access_token: data.access_token,
+      refresh_token: data.refresh_token,
+    });
+    if (sessionError) throw sessionError;
+    await this._setUser(sessionData.user);
+    return sessionData;
   }
 
   async signOut() {

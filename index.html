@@ -19,19 +19,16 @@
       <button id="auth-tab-signup" type="button">Create account</button>
     </div>
     <form id="startup-auth-form">
-      <label for="startup-email">Email address</label>
-      <input id="startup-email" type="email" autocomplete="email" placeholder="you@example.com" required>
+      <label for="startup-username">Username</label>
+      <input id="startup-username" type="text" autocomplete="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" placeholder="your_bear_name" required>
+      <small>3–20 characters: letters, numbers or underscores.</small>
       <label for="startup-password">Password</label>
       <input id="startup-password" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters" required>
-      <div id="startup-username-wrap" hidden>
-        <label for="startup-username">Choose your username</label>
-        <input id="startup-username" type="text" autocomplete="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" placeholder="your_bear_name">
-        <small>3–20 characters: letters, numbers or underscores.</small>
-      </div>
+       
       <button id="startup-submit" class="auth-submit" type="submit">Log in and enter</button>
     </form>
     <p id="startup-auth-message" role="status" aria-live="polite"></p>
-    <p class="auth-footnote">Your account keeps your identity connected to your friends.</p>
+    <p class="auth-footnote">Create an account with a username and password. No email address is needed.</p>
   </div>
 </div>
 <div id="err" role="alert"></div>
