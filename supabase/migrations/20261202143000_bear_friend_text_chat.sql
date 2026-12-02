@@ -69,7 +69,8 @@ create policy "Players can unblock players" on public.bear_chat_blocks
   for delete to authenticated using ((select auth.uid()) = blocker_id);
 
 revoke all on public.bear_chat_messages from anon, authenticated;
-grant select on public.bear_chat_messages to authenticated;
+-- Chat history is served only through the authenticated Edge Function.
+-- Do not grant direct Data API access to message contents.
 revoke all on public.bear_chat_blocks from anon, authenticated;
 grant select, insert, delete on public.bear_chat_blocks to authenticated;
 revoke all on public.bear_chat_reports from anon, authenticated;
