@@ -155,4 +155,15 @@ if (import.meta.hot) {
   import.meta.hot.dispose(() => { if (game) game.dispose(); });
 }
 
-if (gate && form && loginTab && signupTab && submit) void boot();
+if (gate && form && loginTab && signupTab && submit) {
+  void boot();
+} else {
+  // Preserve the minimal embedded/test harness path, which intentionally omits
+  // the account-gate markup and verifies WebGL startup error handling.
+  try {
+    game = new Game({ onFatalError: showFatalError });
+    game.start();
+  } catch (error) {
+    showFatalError(error);
+  }
+}
