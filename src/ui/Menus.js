@@ -276,7 +276,10 @@ export class Menus {
 
   _onInput(e) {
     const g = this.game, Q = g.save.data, t = e.target;
-    if (t.id === 'fs') {
+    if (t.id === 'chat-input') {
+      this.game.chat?.sendTyping();
+    }
+    else if (t.id === 'fs') {
       const results = requireElement('fres');
       if (t.value.trim().length < 2) { results.innerHTML = '<small>Enter at least 2 characters to search.</small>'; return; }
       results.innerHTML = '<small>Searching…</small>';
