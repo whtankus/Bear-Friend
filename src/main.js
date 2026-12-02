@@ -1,6 +1,6 @@
 import './style.css';
 import { Game } from './core/Game.js';
-import { createOnlineClient, usernameToAuthEmail } from './services/OnlineService.js';
+import { createOnlineClient } from './services/OnlineService.js';
 
 // The account gate is the entry point. The game is not constructed until a
 // valid Supabase session exists.
@@ -98,10 +98,9 @@ form?.addEventListener('submit', async (event) => {
       throw new Error('Username must be 3–20 characters using letters, numbers or underscores.');
     }
     if (password.length < 8) throw new Error('Password must be at least 8 characters.');
-    const email = usernameToAuthEmail(username);
     if (mode === 'signup') {
       const { data, error } = await client.functions.invoke('username-auth', {
-        body: { username, password },
+        body: { action: 'signup', username, password },
       });
       if (error) {
         let detail = '';
@@ -110,8 +109,20 @@ form?.addEventListener('submit', async (event) => {
       }
       if (data?.error) throw new Error(data.error);
     }
-    const { error } = await client.auth.signInWithPassword({ email, password });
-    if (error) throw error;
+    const { data: loginData, error: loginError } = await client.functions.invoke('username-auth', {
+      body: { action: 'login', username, password },
+    });
+    if (loginError) {
+      let detail = '';
+      try { detail = (await loginError.context?.json?.())?.error || ''; } catch {}
+      throw new Error(detail || loginError.message || 'Login failed.');
+    }
+    if (loginData?.error) throw new Error(loginData.error);
+    const { error: sessionError } = await client.auth.setSession({
+      access_token: loginData.access_token,
+      refresh_token: loginData.refresh_token,
+    });
+    if (sessionError) throw sessionError;
     await launchGame();
   } catch (error) {
     setMessage(error?.message || 'Authentication failed. Please try again.', true);
