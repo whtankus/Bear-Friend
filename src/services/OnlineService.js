@@ -2,7 +2,6 @@ import { BEAR_COLORS, applyBearAccessory } from '../characters/Bear.js';
 
 const SUPABASE_URL = 'https://cxnbpdhcahayjwbpbtaz.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_KLRRzvV7K3s9d3QXJMLd-w_g5dpsB86';
-export const usernameToAuthEmail = (username) => String(username || '').trim().toLowerCase() + '@accounts.bearfriend.invalid';
 const hex = (value) => Number.parseInt(String(value).replace('#', ''), 16);
 
 export function createOnlineClient() {
@@ -104,7 +103,7 @@ export class OnlineService {
     if (!/^[a-z0-9_]{3,20}$/.test(clean)) throw new Error('Username must be 3–20 characters: letters, numbers or underscores.');
     if (String(password || '').length < 8) throw new Error('Password must be at least 8 characters.');
     const { data, error } = await this.client.functions.invoke('username-auth', {
-      body: { username: clean, password },
+      body: { action: 'signup', username: clean, password },
     });
     if (error) throw error;
     if (data?.error) throw new Error(data.error);
@@ -114,12 +113,18 @@ export class OnlineService {
   async signIn({ username, password }) {
     const clean = String(username || '').trim().toLowerCase();
     if (!/^[a-z0-9_]{3,20}$/.test(clean)) throw new Error('Enter a valid username.');
-    const { data, error } = await this.client.auth.signInWithPassword({
-      email: usernameToAuthEmail(clean), password,
+    const { data, error } = await this.client.functions.invoke('username-auth', {
+      body: { action: 'login', username: clean, password },
     });
     if (error) throw error;
-    await this._setUser(data.user);
-    return data;
+    if (data?.error) throw new Error(data.error);
+    const { data: sessionData, error: sessionError } = await this.client.auth.setSession({
+      access_token: data.access_token,
+      refresh_token: data.refresh_token,
+    });
+    if (sessionError) throw sessionError;
+    await this._setUser(sessionData.user);
+    return sessionData;
   }
 
   async signOut() {
