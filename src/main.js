@@ -6,6 +6,7 @@ import { setupGamePlatform } from './platform.js';
 // Entry point: create the game, start it, and tear it down on hot reload.
 function showFatalError(err, message) {
   console.error(err);
+  disposePlatform();
   const loading = document.getElementById('loading-screen');
   if (loading) loading.classList.add('is-ready');
   const el = document.getElementById('err');
@@ -16,7 +17,8 @@ function showFatalError(err, message) {
 
 let game = null;
 let account = null;
-const disposePlatform = setupGamePlatform();
+let disposePlatform = () => {};
+disposePlatform = setupGamePlatform();
 function startGame(session = null) {
   try {
     game = new Game({ onFatalError: showFatalError, account: session });
