@@ -675,45 +675,65 @@ export class MeadowDetails {
   // occasional short leaps. This is visual-only: it does not alter terrain,
   // collision, water height, or the shared world RNG.
   _buildPondFish() {
+    // Larger, brightly coloured fish sit visibly at the pond surface.
     const waterY = this.terrain.height(24, -18) + 1.43;
-    const bodyGeometry = new THREE.SphereGeometry(1, 12, 8);
-    const tailGeometry = new THREE.ConeGeometry(.2, .32, 5);
-    const finGeometry = new THREE.ConeGeometry(.12, .24, 5);
-    const colors = [0xe9a45e, 0xf0c86d, 0xd98b83];
+    const bodyGeometry = new THREE.SphereGeometry(1, 18, 12);
+    const tailGeometry = new THREE.ConeGeometry(.34, .68, 7);
+    const finGeometry = new THREE.ConeGeometry(.22, .46, 7);
+    const eyeWhiteGeometry = new THREE.SphereGeometry(.105, 10, 8);
+    const pupilGeometry = new THREE.SphereGeometry(.052, 8, 6);
+    const colors = [0xff7938, 0xffcf45, 0xf16f91];
 
     for (let i = 0; i < 3; i++) {
       const fish = new THREE.Group();
       fish.name = 'pond-fish-' + i;
-      const body = new THREE.Mesh(bodyGeometry, new THREE.MeshStandardMaterial({
-        color: colors[i], roughness: .55, metalness: .04,
-      }));
-      body.scale.set(.72, .27, .31);
+      const bodyMaterial = new THREE.MeshStandardMaterial({
+        color: colors[i], emissive: colors[i], emissiveIntensity: .12,
+        roughness: .42, metalness: .02,
+      });
+      const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+      body.name = 'pond-fish-body';
+      body.scale.set(1.22, .48, .58);
       body.castShadow = true;
       fish.add(body);
 
-      const tail = new THREE.Mesh(tailGeometry, body.material);
+      const tail = new THREE.Mesh(tailGeometry, bodyMaterial);
+      tail.name = 'pond-fish-tail';
       tail.rotation.z = Math.PI / 2;
-      tail.position.x = -.69;
-      tail.scale.set(.8, .8, .8);
+      tail.position.x = -1.16;
+      tail.scale.set(.9, .9, .9);
       fish.add(tail);
 
-      const fin = new THREE.Mesh(finGeometry, body.material);
-      fin.position.set(-.03, .24, 0);
-      fin.rotation.z = Math.PI;
-      fish.add(fin);
+      const dorsal = new THREE.Mesh(finGeometry, bodyMaterial);
+      dorsal.name = 'pond-fish-dorsal-fin';
+      dorsal.position.set(-.05, .43, 0);
+      dorsal.rotation.z = Math.PI;
+      fish.add(dorsal);
 
-      const eyeMaterial = new THREE.MeshBasicMaterial({ color: 0x30251e });
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(.025, 6, 5), eyeMaterial);
-      eye.position.set(.47, .06, .245);
-      fish.add(eye);
+      for (const side of [-1, 1]) {
+        const pectoral = new THREE.Mesh(finGeometry, bodyMaterial);
+        pectoral.name = 'pond-fish-pectoral-fin';
+        pectoral.position.set(-.12, -.04, side * .48);
+        pectoral.rotation.set(side * .55, 0, Math.PI * .58);
+        pectoral.scale.set(.62, .72, .62);
+        fish.add(pectoral);
+
+        const eyeWhite = new THREE.Mesh(eyeWhiteGeometry, new THREE.MeshBasicMaterial({ color: 0xfff7e8 }));
+        eyeWhite.position.set(.83, .13, side * .43);
+        fish.add(eyeWhite);
+        const pupil = new THREE.Mesh(pupilGeometry, new THREE.MeshBasicMaterial({ color: 0x30251e }));
+        pupil.position.set(.88, .14, side * .49);
+        fish.add(pupil);
+      }
 
       const angle = i * Math.PI * 2 / 3 + .35;
-      const radius = 2.6 + (i % 2) * 1.4;
+      const radius = 3.2 + (i % 2) * 1.25;
       const baseX = 24 + Math.cos(angle) * radius;
       const baseZ = -18 + Math.sin(angle) * radius * .62;
       fish.userData = { baseX, baseZ, waterY, angle, phase: i * .37, tail };
-      fish.position.set(baseX, waterY + .12, baseZ);
+      fish.position.set(baseX, waterY + .52, baseZ);
       fish.rotation.y = angle + Math.PI / 2;
+      fish.renderOrder = 2;
       this._add(fish);
       this.fish.push(fish);
     }

@@ -109,6 +109,8 @@ try {
   const meadow = new MeadowDetails(meadowScene, terrain);
   assert.equal(meadow.fish.length, 3, 'the pond contains three animated fish');
   assert.ok(meadow.fish.every((fish) => fish.name.startsWith('pond-fish-') && fish.children.length >= 4), 'each pond fish has a complete visible model');
+  assert.ok(meadow.fish.every((fish) => fish.children.find((part) => part.name === 'pond-fish-body')?.scale.x >= 1.2), 'pond fish have a camera-visible body size');
+  assert.ok(meadow.fish.every((fish) => fish.position.y - fish.userData.waterY >= .5), 'pond fish silhouettes sit above the waterline');
   meadow.update(1 / 60, 20);
   assert.ok(meadow.fish.every((fish) => Number.isFinite(fish.position.x + fish.position.y + fish.position.z)), 'pond fish animation keeps transforms finite');
   assert.equal(terrain.mesh.material.map, meadow.groundTexture, 'meadow surface texture is assigned to terrain');
