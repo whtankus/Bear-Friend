@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { ChatSystem, QUICK_CHAT } from '../src/systems/ChatSystem.js';
+import { ChatSystem, QUICK_CHAT } from '../../src/features/chat/ChatSystem.js';
 
 class FakeElement {
   constructor() { this.children = []; this.style = {}; this.dataset = {}; this.className = ''; this.textContent = ''; }

@@ -22,7 +22,7 @@ import { SaveManager } from '../systems/SaveManager.js';
 import { OnlineService } from '../services/OnlineService.js';
 import { QuestManager } from '../systems/QuestManager.js';
 import { CollectibleManager } from '../systems/CollectibleManager.js';
-import { ChatSystem } from '../systems/ChatSystem.js';
+import { ChatSystem } from '../features/chat/ChatSystem.js';
 import { ParticleSystem } from '../systems/ParticleSystem.js';
 import { InteractionManager } from '../systems/InteractionManager.js';
 import { Emotes } from '../interactions/Emotes.js';
