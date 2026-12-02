@@ -32,6 +32,7 @@ export class HUD {
       if (e.code === 'Escape') game.menus.close();
       if (e.code === 'KeyE') game.emotes.toggleTray();
       if (e.code === 'KeyC') game.chant.call();
+      if (e.code === 'KeyJ') game.menus.current === 'journal' ? game.menus.close() : game.menus.open('journal');
       const n = parseInt(e.key, 10);
       if (n >= 1 && n <= EMOTES.length) game.emotes.play(EMOTES[n - 1][0]);
     });
