@@ -2,8 +2,9 @@
 export function setupGamePlatform() {
   const cleanups = [];
   const listen = (target, event, handler, options) => {
-    target?.addEventListener(event, handler, options);
-    cleanups.push(() => target?.removeEventListener(event, handler, options));
+    if (typeof target?.addEventListener !== 'function') return;
+    target.addEventListener(event, handler, options);
+    cleanups.push(() => target.removeEventListener?.(event, handler, options));
   };
 
   let installPrompt = null;
@@ -33,9 +34,11 @@ export function setupGamePlatform() {
   const gate = document.getElementById('landscape-gate');
   const dismiss = document.getElementById('landscape-dismiss');
   let dismissed = false;
-  const standalone = () => window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+  const standalone = () => (typeof window.matchMedia === 'function' && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches)) || navigator.standalone === true;
   const updateOrientation = () => {
-    const portraitTouch = matchMedia('(pointer: coarse) and (orientation: portrait)').matches;
+    const portraitTouch = typeof window.matchMedia === 'function'
+      ? window.matchMedia('(pointer: coarse) and (orientation: portrait)').matches
+      : false;
     gate?.classList.toggle('is-visible', portraitTouch && !dismissed);
   };
   const tryLandscape = async () => {
