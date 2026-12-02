@@ -17,6 +17,7 @@ export class ChatSystem {
     this.activeFriend = null;
     this.muted = new Set();
     this.bubbles = new Map();
+    this.lastTypingAt = 0;
     this.overlay = document.createElement('div');
     this.overlay.id = 'chat-bubbles';
     this.overlay.setAttribute('aria-hidden', 'true');
@@ -71,6 +72,25 @@ export class ChatSystem {
     return saved;
   }
 
+  sendTyping() {
+    const friend = this.activeFriend;
+    if (!friend || !this.isNear(friend.id) || !this.online.worldChannel) return;
+    const now = Date.now();
+    if (now - this.lastTypingAt < 900) return;
+    this.lastTypingAt = now;
+    void this.online.worldChannel.send({
+      type: 'broadcast',
+      event: 'typing',
+      payload: { from: this.online.user.id, to: friend.id },
+    });
+  }
+
+  receiveTyping(payload) {
+    if (!payload || payload.to !== this.online.user?.id || payload.from === this.online.user?.id) return;
+    if (this.muted.has(payload.from) || !this.online.remotePlayers.has(payload.from)) return;
+    if (this.isNear(payload.from)) this.addBubble(payload.from, '🐾 typing…', 1.5);
+  }
+
   receive(payload) {
     if (!payload || payload.to !== this.online.user?.id || payload.from === this.online.user?.id) return;
     if (this.muted.has(payload.from) || !this.online.remotePlayers.has(payload.from)) return;
@@ -91,14 +111,14 @@ export class ChatSystem {
     this.addBubble(payload.from, message.message);
   }
 
-  addBubble(userId, text) {
+  addBubble(userId, text, duration = 6.5) {
     const old = this.bubbles.get(userId);
     if (old?.element) old.element.remove();
     const el = document.createElement('div');
     el.className = 'bear-chat-bubble';
     el.textContent = String(text).slice(0, 60);
     this.overlay.appendChild(el);
-    this.bubbles.set(userId, { element: el, remaining: 6.5 });
+    this.bubbles.set(userId, { element: el, remaining: duration });
   }
 
   async block(friendId) {
