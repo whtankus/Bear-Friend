@@ -34,6 +34,12 @@ npm run preview
 
 The production website is generated in `dist/`.
 
+## Install and mobile play
+
+Bear-Friend is installable as a Progressive Web App (PWA) from supported browsers. On Android, open the GitHub Pages website in Chrome and use the browser's Install app option (or the in-game install button when offered). The installed app requests a fullscreen, landscape presentation. Browsers that cannot lock orientation show a rotate-device prompt instead. iOS browser installation is available through the browser's Add to Home Screen flow; iOS does not expose the same web orientation-lock behavior.
+
+The service worker caches the app shell for a fallback when the network is unavailable. Game modules, Three.js and authenticated Supabase features still require their respective assets/services to be reachable.
+
 ## Controls
 
 - Move: `WASD` or arrow keys
@@ -42,6 +48,8 @@ The production website is generated in `dist/`.
 - Look: drag the mouse; zoom with the mouse wheel
 - Emotes: `1`–`9`, or the bottom emote tray; press `E` to show or hide it
 - Touch: on-screen joystick, jump button and drag-to-look controls
+- Mobile: install the PWA and play in landscape where the browser/OS permits it
+- Multiplayer: create a private room, copy its eight-character code or share an invite URL; friends can join using the code or invite URL after signing into their Cute Bunny account
 
 ## Project structure
 
