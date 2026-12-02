@@ -9,15 +9,15 @@ export class DayNightCycle {
     this.hemi = hemi;
     this.sun = sun;
     this.cloudMaterial = cloudMaterial;
-    this.t = .2;
+    this.t = .28;
     this.auto = true;
     this.night = 0;
     this.sunOffset = new THREE.Vector3(30, 50, 20);
     this._sky = new THREE.Color();
-    this._sunWhite = new THREE.Color(0xfff8f0);
-    this._warm = new THREE.Color(0xffa070);
-    this._stops = [[0, 0xffd7c4], [.2, 0xcde7f6], [.45, 0xcde7f6], [.62, 0xe9a6a0], [.72, 0xb79ad3],
-      [.8, 0x2b2d5c], [.93, 0x2b2d5c], [1, 0xffd7c4]].map((a) => [a[0], new THREE.Color(a[1])]);
+    this._sunWhite = new THREE.Color(0xfffaf2);
+    this._warm = new THREE.Color(0xffaa7a);
+    this._stops = [[0, 0xffe0cc], [.2, 0xcbe6f7], [.48, 0xd4ebfa], [.64, 0xf0bfa8], [.73, 0xb298d4],
+      [.82, 0x2f3564], [.93, 0x2f3564], [1, 0xffe0cc]].map((a) => [a[0], new THREE.Color(a[1])]);
   }
 
   apply(t) {
@@ -33,8 +33,8 @@ export class DayNightCycle {
     this.night = clamp((.35 - dl) / .35, 0, 1);
     this.scene.background.copy(sky);
     this.scene.fog.color.copy(sky);
-    this.hemi.intensity = .3 + .55 * dl;
-    this.sun.intensity = .12 + .7 * dl;
+    this.hemi.intensity = .32 + .46 * dl;
+    this.sun.intensity = .14 + .64 * dl;
     this.sun.color.copy(this._sunWhite).lerp(this._warm, clamp(1 - dl * 1.6, 0, 1) * .8);
     const an = (t - .1) * 6.2832;
     this.sunOffset.set(Math.cos(an) * 45, Math.max(10, Math.sin(an) * 55 + 10), 20);

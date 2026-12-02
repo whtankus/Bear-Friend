@@ -7,10 +7,12 @@ export function poseBear(b, dt, sp, air, sq, vy, tm, options = {}) {
   const grounded = options.grounded !== undefined ? options.grounded : !air;
   const running = options.run !== undefined ? options.run : sp > 6.2;
   const landing = clamp(options.landing || 0, 0, 1);
+  const sitting = !!options.sit;
   const moving = sp > .2;
 
   let state = 'idle';
   if (!grounded) state = vy > .55 ? 'jump' : 'fall';
+  else if (sitting) state = 'sit';
   else if (landing > .02) state = 'land';
   else if (moving) state = running ? 'run' : 'walk';
   b.animationState = state;
@@ -36,6 +38,16 @@ export function poseBear(b, dt, sp, air, sq, vy, tm, options = {}) {
     armLX = -.035 + Math.sin(tm * 1.4 + b.ph0) * .025;
     armRX = armLX;
     bodyY = idleBreath;
+  } else if (state === 'sit') {
+    armLX = -.42 + Math.sin(tm * 1.2 + b.ph0) * .03;
+    armRX = -.42 + Math.sin(tm * 1.2 + b.ph0) * .03;
+    armLZ = .1;
+    armRZ = -.1;
+    legLX = -1.32;
+    legRX = -1.32;
+    bodyY = -.32 + idleBreath * .7;
+    bodyLean = -.06;
+    headX = Math.sin(tm * .9 + b.ph0) * .04;
   } else if (state === 'jump') {
     armLX = -2.35; armRX = -2.35;
     armLZ = .12; armRZ = -.12;
@@ -77,6 +89,19 @@ export function poseBear(b, dt, sp, air, sq, vy, tm, options = {}) {
   approach(b.body.scale, 'y', targetScaleY);
   approach(b.body.scale, 'z', targetScaleZ);
   approach(b.body.position, 'y', bodyY);
+
+  // Subtle natural eye blink every ~3.5 seconds.
+  if (b.eyeL && b.eyeR) {
+    const blink = Math.pow(Math.max(0, Math.cos(tm * .88 + b.ph0 * 2.1)), 38);
+    const ey = .085 * (1 - .86 * blink);
+    b.eyeL.scale.y = ey;
+    b.eyeR.scale.y = ey;
+    if (b.shineL && b.shineR) {
+      const showShine = blink < .4;
+      b.shineL.visible = showShine;
+      b.shineR.visible = showShine;
+    }
+  }
 }
 
 // Layer an emote on top of the locomotion pose (called after poseBear).
@@ -86,7 +111,11 @@ export function applyEmote(b, id, t) {
   else if (id === 'hug') { b.armL.rotation.x = b.armR.rotation.x = -1.4; b.armL.rotation.z = .55; b.armR.rotation.z = -.55; b.body.scale.y *= 1 - .04 * s(t * 6); }
   else if (id === 'dance') { b.body.position.y = Math.abs(s(t * 8)) * .3; b.body.rotation.z = s(t * 4) * .22; b.armL.rotation.x = -2.4 + s(t * 8) * .6; b.armR.rotation.x = -2.4 - s(t * 8) * .6; b.legL.rotation.x = s(t * 8) * .7; b.legR.rotation.x = -s(t * 8) * .7; }
   else if (id === 'clap') { b.armL.rotation.x = b.armR.rotation.x = -1.35; b.armL.rotation.z = .35 + s(t * 16) * .2; b.armR.rotation.z = -.35 - s(t * 16) * .2; }
-  else if (id === 'sleep') { b.head.rotation.x = .5; b.body.scale.y *= 1 + .03 * s(t * 2); b.body.rotation.x = .08 * s(t * 1.5); }
+  else if (id === 'sleep') {
+    b.head.rotation.x = .5; b.body.scale.y *= 1 + .03 * s(t * 2); b.body.rotation.x = .08 * s(t * 1.5);
+    if (b.eyeL && b.eyeR) { b.eyeL.scale.y = b.eyeR.scale.y = .012; }
+    if (b.shineL && b.shineR) { b.shineL.visible = b.shineR.visible = false; }
+  }
   else if (id === 'peekaboo') { const o = t < 1.4; b.armL.rotation.x = b.armR.rotation.x = o ? -2.6 : -1; b.armL.rotation.z = o ? .75 : .3; b.armR.rotation.z = o ? -.75 : -.3; }
   else if (id === 'kiss' || id === 'flykiss') { b.head.rotation.x = -.2; b.armR.rotation.x = -2.2 + (id === 'flykiss' ? s(t * 6) * .3 : 0); b.armR.rotation.z = -.2; }
   else if (id === 'feed') { b.armR.rotation.x = -2 + s(t * 6) * .2; b.armR.rotation.z = -.3; }

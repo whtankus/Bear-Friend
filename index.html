@@ -1,19 +1,18 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#fde2e4"><meta name="description" content="Explore a cosy 3D world, meet friends and play together in Bear-Friend."><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./bear-friend-icon.svg" type="image/svg+xml"><title>Bear-Friend</title>
+<title>Bear-Friend</title>
+<link rel="icon" href="data:image/svg+xml,&lt;svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27&gt;&lt;text y=%27.9em%27 font-size=%2790%27&gt;🐻&lt;/text&gt;&lt;/svg&gt;">
 </head><body>
-<div id="loading-screen" aria-label="Loading Bear-Friend"><div class="loading-card"><div class="loading-bear">🐻</div><b>Bear-Friend</b><small>Getting your little world ready…</small><div class="loading-track"></div></div></div>
-<div id="auth-screen" hidden><section class="auth-card" aria-labelledby="auth-title"><div class="auth-mark">🐻 ♡ 🐰</div><h1 id="auth-title">Welcome back</h1><p class="auth-intro" id="auth-intro">Sign in with the same account you use in Cute Bunny.</p><form id="auth-form"><label class="auth-field" id="auth-identifier-field">Username or email<input id="auth-identifier" autocomplete="username" required maxlength="120"></label><label class="auth-field" id="auth-email-field" hidden>Email address<input id="auth-email" type="email" autocomplete="email" maxlength="254"></label><label class="auth-field" id="auth-username-field" hidden>Username<input id="auth-username" autocomplete="username" minlength="3" maxlength="24" pattern="[a-z0-9_]{3,24}"></label><label class="auth-field" id="auth-display-field" hidden>Display name<input id="auth-display" autocomplete="name" maxlength="60"></label><label class="auth-field">Password<input id="auth-password" type="password" autocomplete="current-password" required minlength="8" maxlength="128"></label><button id="auth-submit" type="submit">Enter Bear-Friend</button></form><button id="auth-switch" type="button">New here? Create an account</button><p id="auth-status" role="status" aria-live="polite"></p></section></div>
-<canvas id="c" aria-label="Bear-Friend 3D game scene"></canvas>
+<canvas id="c"></canvas>
 <div id="err" role="alert"></div>
 <div id="hud">
   <div class="hud-h"><b>Bear-Friend</b><button id="hud-toggle" type="button" title="Hide or show tips (H)">−</button></div>
   <div class="hud-body">
     <span>Explore a cosy home and a living meadow.</span>
-    <small>WASD / arrows move · Shift run · Space jump · 1–9 emotes · E tray · drag to look</small>
-    <small>Explore the meadow, collect blossoms and spend time with your companions.</small>
-    <small>Your progress is saved to your account when signed in.</small>
+    <small>WASD / arrows move · Shift run · Space jump · F interact · 1–9 emotes · E tray · H tips · drag look</small>
+    <small>Walk through the front door to go in or out · forage berries · befriend wildlife · unlock accessories</small>
+    <small>Single-player cosy prototype · progress is saved on this device.</small>
   </div>
 </div>
 <div id="stick"><div id="knob"></div></div>
@@ -21,18 +20,14 @@
 <div id="top">
   <div class="chip">🐻 <span id="pname">Honey</span></div>
   <div class="chip">🌸 <b id="cp">0</b> · Lv <b id="lv">1</b><span id="lvbar"><i></i></span></div>
-  <div class="chip" id="berrychip" title="Meadow berries">🍓 <b id="berries">0</b></div>
-  <div class="chip" id="account-stats">🌼 <b id="flower-count">0</b> · 🔥 <b id="streak-count">0</b> · 💗 <b id="heart-count">0</b></div>
-  <button id="sign-out" class="chip" type="button" hidden>Sign out</button>
+  <div class="chip" id="berrychip" title="Meadow berries (feed friends or animals)">🍓 <b id="berries">0</b></div>
   <div class="chip" id="zonechip">🏠 Bear Home</div>
 </div>
 <div id="tools">
   <button class="ib" data-p="emotes" title="Emotes (E)">🎭</button>
   <button class="ib" data-p="quests" title="Quests">📜<i id="qdot"></i></button>
-  <button class="ib" data-p="journal" title="Journal (J)">📖<i id="jdot"></i></button>
+  <button class="ib" data-p="journal" title="Journal &amp; Bond (J)">📖<i id="jdot"></i></button>
   <button class="ib" data-p="friends" title="Friends">👥<i id="fdot"></i></button>
-  <button class="ib" data-p="multiplayer" title="Play with friends">🌐</button>
-  <button class="ib" id="install-app" type="button" title="Install Bear-Friend" aria-label="Install Bear-Friend">⬇</button>
   <button class="ib" id="mode" type="button"></button>
   <button class="ib" data-p="settings" title="Settings &amp; Wardrobe">⚙️</button>
 </div>
@@ -41,23 +36,6 @@
 <div id="tray" class="on"></div>
 <div id="sheet" hidden><div id="sh-h"><b id="sh-t"></b><button class="pill g" id="sh-x" type="button">✕</button></div><div id="sh-b"></div></div>
 <div id="fade"></div>
-<section id="multiplayer-panel" hidden aria-label="Multiplayer room">
-  <div class="mp-head"><h2>🌐 Bear-Friend rooms</h2><button class="pill g" id="mp-close" type="button" aria-label="Close multiplayer">✕</button></div>
-  <p class="mp-sub">Invite up to seven friends into a private room. Player movement and room chat sync live.</p>
-  <div id="mp-lobby">
-    <form id="mp-create-form"><label class="mp-field">Room name<input id="mp-room-name" maxlength="40" value="Little Meadow" placeholder="Name your room"></label><button class="mp-action" type="submit">Create a room</button></form>
-    <div class="mp-separator"></div>
-    <form id="mp-join-form"><label class="mp-field">Invite code<input id="mp-join-code" maxlength="8" minlength="8" pattern="[A-Fa-f0-9]{8}" placeholder="8-character code"></label><button class="mp-action" type="submit">Join a room</button></form>
-  </div>
-  <div id="mp-room" hidden>
-    <div class="mp-head"><b id="mp-room-name-label">Friend room</b><button class="pill g" data-mp-action="leave" type="button">Leave</button></div>
-    <div class="mp-code"><span id="mp-invite-code">--------</span><div><button class="pill" data-mp-action="copy" type="button">Copy</button><button class="pill" id="mp-share" data-mp-action="share" type="button">Share</button></div></div>
-    <p class="mp-sub"><b id="mp-player-count">1</b> bears online</p><div id="mp-players" class="mp-players"></div><div id="mp-messages" aria-live="polite"></div>
-    <form id="mp-chat-form" class="mp-chat-row"><input class="mp-chat-input" id="mp-chat-input" maxlength="500" placeholder="Send a little message…" autocomplete="off"><button class="mp-action" type="submit">Send</button></form>
-  </div>
-  <p id="mp-status" role="status" aria-live="polite"></p>
-</section>
-<div id="landscape-gate" role="dialog" aria-modal="true" aria-labelledby="landscape-title"><div class="landscape-card"><div class="landscape-symbol">📱 ↻</div><h2 id="landscape-title">Turn your world sideways</h2><p>Bear-Friend is designed for landscape play. Rotate your device to enjoy the full game view.</p><button id="landscape-dismiss" type="button">Continue anyway</button></div></div>
 <div id="hint">↻ Rotate to landscape for the best view</div>
 <script type="module" src="./src/main.js"></script>
 </body></html>

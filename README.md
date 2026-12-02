@@ -1,13 +1,12 @@
 # Bear-Friend
 
-Bear-Friend is a browser-based 3D exploration game prototype with a cosy living room, a forest meadow, a bear player, a hopping bunny, wildlife, emotes, daily quests, collectibles, audio, settings and experimental online rooms.
+A browser-based, single-player 3D exploration prototype. The current Batch 1 build brings together a cosy living room, a living meadow, a bear player character, a bunny companion, a Memory Spark, emotes, daily quests, collectibles, a friends panel, audio, settings and local progress saving.
 
 ## Technology
 
 - JavaScript ES modules
-- Three.js `0.128.0`
+- Three.js `0.128.0` (pinned to the version used to tune the current visuals)
 - Vite 7
-- Supabase JS client for account-linked services and experimental online rooms
 - GitHub Pages for static website hosting
 
 ## Requirements
@@ -34,11 +33,13 @@ npm run preview
 
 The production website is generated in `dist/`.
 
-## Install and mobile play
+## What's new in this update
 
-Bear-Friend is installable as a Progressive Web App (PWA) from supported browsers. On Android, open the GitHub Pages website in Chrome and use the browser's Install app option (or the in-game install button when offered). The installed app requests a fullscreen, landscape presentation. Browsers that cannot lock orientation show a rotate-device prompt instead. iOS browser installation is available through the browser's Add to Home Screen flow; iOS does not expose the same web orientation-lock behavior.
-
-The service worker caches the app shell for a fallback when the network is unavailable. Game modules, Three.js and authenticated Supabase features still require their respective assets/services to be reachable.
+- **Connected home:** the cabin in the meadow now has a real open front door. Walk in to enter the living room, walk out of the living room door to step back outside in front of the cabin (with a fade). The 🏠/🌳 button uses the same doors. Dirt paths link the cabin to the meadow trail, and the trail to the bridge.
+- **Walkable bridge:** an arched timber bridge across the river with solid rails, lanterns and supports. The ground height follows the deck, so the bear walks over it (and the companion, bunny and camera follow).
+- **Living water:** the river flows (animated texture), has reeds, cattails, bank rocks and lily pads, and can be waded through (slower, with ripples and splashes). Stepping stones cross it downstream, there is a pond dock with a bench, and fish leap out of the river and pond.
+- **More trees and plants:** pine, birch and cherry-blossom trees, berry bushes, a picket fence, planters, log pile, mailbox, gable-filled roof, chimney smoke and lanterns that glow brighter at night. A stray tree blob that used to sit at the world origin is fixed.
+- **Sound:** flowing-water, wind and rain layers (louder near water / in rain), daytime birds, night crickets and an owl, a ticking clock indoors, and footsteps that change on grass, dirt path, wood, stone, water and the indoor floor. Door and splash sounds are included. All synthesised, no audio files.
 
 ## Controls
 
@@ -48,33 +49,32 @@ The service worker caches the app shell for a fallback when the network is unava
 - Look: drag the mouse; zoom with the mouse wheel
 - Emotes: `1`–`9`, or the bottom emote tray; press `E` to show or hide it
 - Touch: on-screen joystick, jump button and drag-to-look controls
-- Mobile: install the PWA and play in landscape where the browser/OS permits it
-- Multiplayer: create a private room, copy its eight-character code or share an invite URL; friends can join using the code or invite URL after signing into their Cute Bunny account
 
 ## Project structure
 
 - `src/core/`: game composition, fixed-step loop, disposal and shared utilities
-- `src/player/`: custom character movement, collision response and platform landing
-- `src/characters/`: bear rig, bunny, Memory Spark and character animation
+- `src/player/`: input, custom character movement/physics and player integration
+- `src/characters/`: bear rig, GLB character adapter, bunny, Memory Spark and companion animation
 - `src/camera/`: third-person camera controller
-- `src/world/`: terrain, meadow environment/details/weather, living room, lighting and day/night cycle
-- `src/systems/`: account integration, multiplayer rooms, audio, saving, quests and collectibles
-- `src/interactions/`: emotes and musical calls
+- `src/world/`: terrain, meadow environment/details/weather, living room, petals, lighting and day/night cycle
+- `src/systems/`: audio, local saving, quests and collectibles
+- `src/interactions/`: emotes
 - `src/ui/`: HUD, menus and settings
-- `tests/`: lifecycle, movement, platform, meadow-life and visual-foundation regression tests
+- `src/world/WorldExtras.js`: the connected home, paths, dock, extra trees/bushes, fish and ripples\n- `tests/walkable-world.test.mjs`: bridge, wading, dock, door and collision regression checks
+- `tests/verification/`: portable lifecycle, game-loop, save-validation and HTML-injection checks
+- `tests/companion-gameplay.test.mjs`: background-tab pause/resume and loop cleanup regression checks\n- `tests/visual-foundation.test.mjs`: bear rig, animation-state, customisation and GLB adapter checks\n- `assets/characters/README.md`: Blender-to-GLB character authoring and export contract
 
 ## Current scope and limitations
 
-- Player movement uses a custom deterministic controller, not a full rigid-body engine. Obstacle collision is still an approximate circular XZ solution; walkable platforms use explicit top-surface definitions.
-- The meadow has explicit walkable definitions for the house porch, pond bridge and its ramps, plus the crowned river bridge. Old stepping stones and wooden blocks that cluttered the house approach have been removed. Manual in-browser traversal QA is still required.
-- The Friends side-sheet currently contains a hardcoded preview directory and local-only request state. It is not a real user discovery or friend-request service.
-- Authenticated users can create and join private multiplayer rooms using the existing Supabase room RPCs, Realtime presence/broadcast and persisted room chat. This is an experimental room system, not a finished friends/social layer. Real two-account browser testing and reconnect testing remain required.
-- Cloud save and local fallback behaviour are implemented in the save manager; backend availability, account permissions and offline/reconnect behaviour require environment-backed QA.
-- The bear and bunny are generated procedurally. Custom Blender-authored GLB models are not currently bundled as the live character assets.
-- The world currently includes the living room and meadow. Larger story regions, quests with server authority and additional gameplay activities remain future work.
+- The bear and companion are still generated procedurally; custom Blender-authored GLB files are not present yet. The Phase 2 visual-foundation branch adds a GLB loading/animation adapter and an asset contract, but does not silently load a missing model.
+- Movement uses a custom controller, not Rapier. Keep it authoritative when adding animated GLB models; locomotion clips should be in-place.
+- Friends and quests are local prototype systems. Progress is stored in browser `localStorage` on the current device.
+- There is no live multiplayer, Supabase account system, remote profile storage or production chat backend yet.
+- The current world includes the living room and meadow; the larger story regions are future development. The meadow has instanced rock/flower details, a terrain-following path, pond lily pads/ripples, butterflies and a lightweight rain cycle. Ambient wildlife recordings and real-time planar water reflections are not included yet.
 
 ## GitHub Pages
 
 The repository's GitHub Actions workflow builds the Vite project and deploys `dist/` to GitHub Pages. The relative Vite base path (`./`) supports the repository's project-site URL.
 
-`npm test` runs the portable lifecycle and regression suites. Automated tests do not replace visual browser testing or real multi-account multiplayer QA.
+
+The companion gameplay and character/meadow visual-foundation regression tests run as part of `npm test`.

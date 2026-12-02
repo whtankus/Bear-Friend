@@ -1,19 +1,83 @@
 import * as THREE from 'three';
-import { createOrganicPondGeometry } from './WaterGeometry.js';
 import { MeadowDetails } from './MeadowDetails.js';
 import { WeatherSystem } from './WeatherSystem.js';
 
 // Wind sway injected into an instanced material's vertex shader. `timeUniform`
 // is shared so one assignment per frame animates every swaying mesh.
-function addSway(material, timeUniform, amp, freq, offset) {
+const glslFloat = (v) => {
+  const s = String(v);
+  return s.includes('.') ? s : s + '.0';
+};
+
+export function addSway(material, timeUniform, amp, freq, offset) {
+  const a = glslFloat(amp), f = glslFloat(freq), o = glslFloat(offset), az = glslFloat(amp * .6);
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uT = timeUniform;
     shader.vertexShader = 'uniform float uT;\n' + shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat ph=uT*' + freq +
-      '+instanceMatrix[3].x*.45+instanceMatrix[3].z*.35;\ntransformed.x+=sin(ph)*' + amp +
-      '*(position.y+' + offset + ');\ntransformed.z+=cos(ph*.8)*' + (amp * .6) +
-      '*(position.y+' + offset + ');\n#endif');
+      '#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat ph=uT*' + f +
+      '+instanceMatrix[3].x*0.45+instanceMatrix[3].z*0.35;\ntransformed.x+=sin(ph)*' + a +
+      '*(position.y+' + o + ');\ntransformed.z+=cos(ph*0.8)*' + az +
+      '*(position.y+' + o + ');\n#endif');
   };
+}
+
+// Build a single BufferGeometry containing a natural 5-blade curved grass tuft
+// so each instanced draw renders a lush clump of swaying blades.
+function createGrassTuftGeometry() {
+  const blades = [
+    { ox: 0, oz: 0, h: .82, w: .085, lean: .12, ry: 0 },
+    { ox: .08, oz: .05, h: .68, w: .075, lean: .18, ry: 1.25 },
+    { ox: -.07, oz: .06, h: .72, w: .075, lean: .16, ry: 2.5 },
+    { ox: -.06, oz: -.08, h: .64, w: .07, lean: .19, ry: 3.8 },
+    { ox: .07, oz: -.06, h: .74, w: .075, lean: .15, ry: 5.1 },
+  ];
+  const pos = [];
+  const norm = [];
+  for (const b of blades) {
+    const cs = Math.cos(b.ry), sn = Math.sin(b.ry);
+    const hw = b.w * .5;
+    // Lower quad (two triangles) + upper tip triangle for gentle curve
+    const p0 = [b.ox - hw * cs, 0, b.oz - hw * sn];
+    const p1 = [b.ox + hw * cs, 0, b.oz + hw * sn];
+    const midX = b.ox + sn * b.lean * .4, midZ = b.oz - cs * b.lean * .4;
+    const p2 = [midX - hw * .55 * cs, b.h * .55, midZ - hw * .55 * sn];
+    const p3 = [midX + hw * .55 * cs, b.h * .55, midZ + hw * .55 * sn];
+    const p4 = [b.ox + sn * b.lean, b.h, b.oz - cs * b.lean];
+    const nx = sn, nz = -cs;
+    const pushTri = (a, c, d) => {
+      pos.push(...a, ...c, ...d);
+      norm.push(nx, .35, nz, nx, .35, nz, nx, .35, nz);
+    };
+    pushTri(p0, p1, p3);
+    pushTri(p0, p3, p2);
+    pushTri(p2, p3, p4);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(norm), 3));
+  return geo;
+}
+
+function makeBarkTexture(baseHex, streakHex) {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 128;
+  const x = c.getContext('2d');
+  x.fillStyle = baseHex;
+  x.fillRect(0, 0, 64, 128);
+  x.strokeStyle = streakHex;
+  for (let i = 0; i < 36; i++) {
+    x.lineWidth = 1 + (i % 3) * .8;
+    const px = ((i * 19) % 60) + 2;
+    const py = (i * 23) % 90;
+    x.beginPath();
+    x.moveTo(px, py);
+    x.lineTo(px + ((i % 2) ? 2 : -2), py + 24 + (i % 4) * 8);
+    x.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  return tex;
 }
 
 const FIREFLIES = 70;
@@ -42,43 +106,46 @@ export class Environment {
     this.weather = new WeatherSystem(scene, terrain);
     this.colliders.push(...this.details.colliders);
 
-    this.gardenObjects = [terrain.mesh, this.trunk, this.branches, this.leaf1, this.leaf2, this.leaf3, this.leafCrown, this.flowers,
-      ...this.clouds, this.grass, this.water, this.stars, this.fireflies, ...this.details.objects, this.weather.drops];
+    this.gardenObjects = [terrain.mesh, this.trunk, this.branches, this.leaf1, this.leaf2, this.leaf3, this.leafCrown, this.treeRoots,
+      this.flowers, ...this.clouds, this.grass, this.meadowTufts, this.water, this.pondGlowRing, this.stars, this.fireflies,
+      ...this.details.objects, this.weather.drops];
   }
 
   _buildTrees() {
     const { rng, terrain, scene, _dummy: dum, _color: c } = this;
     const N = 90;
     this.treeData = [];
-    this.trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.22, .32, 1.6, 6),
-      new THREE.MeshStandardMaterial({ color: 0xb98a68, roughness: 1 }), N);
-    const leafGeo = new THREE.SphereGeometry(1, 10, 8);
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, flatShading: true });
+    this.barkTexture = makeBarkTexture('#b68664', 'rgba(84, 52, 34, .42)');
+    this.trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.2, .38, 2.35, 7),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, map: this.barkTexture, roughness: .96 }), N);
+    const leafGeo = new THREE.IcosahedronGeometry(1, 1);
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .88, flatShading: true });
     addSway(leafMat, this.timeUniform, .035, '.9', 1.4);
     this.leaf1 = new THREE.InstancedMesh(leafGeo, leafMat, N);
     this.leaf2 = new THREE.InstancedMesh(leafGeo, leafMat, N);
     for (let i = 0; i < N; i++) {
       let x, z;
       do { x = (rng() - .5) * 190; z = (rng() - .5) * 190; }
-      while (Math.hypot(x, z) < 10 || Math.hypot(x - 24, z + 18) < 10 || Math.hypot(x + 42, z - 42) < 17 || (Math.abs(x + 22) < 18 && Math.abs(z) < 15) || (Math.abs(x - 24) < 13 && Math.abs(z + 18) < 4));
+      while (Math.hypot(x, z) < 10 || Math.hypot(x - 24, z + 18) < 10 || Math.hypot(x + 42, z - 42) < 17);
       const s = .8 + rng() * 1.1, y = terrain.height(x, z), r = rng() * 6;
       dum.rotation.set(0, r, 0);
       dum.scale.setScalar(s);
-      dum.position.set(x, y + .8 * s, z); dum.updateMatrix(); this.trunk.setMatrixAt(i, dum.matrix);
+      dum.position.set(x, y + .48 * s, z); dum.updateMatrix(); this.trunk.setMatrixAt(i, dum.matrix);
       dum.scale.set(s * 1.02, s * 1.18, s * .98);
       dum.position.set(x, y + 2.65 * s, z); dum.updateMatrix(); this.leaf1.setMatrixAt(i, dum.matrix);
       dum.scale.set(s * .76, s * .88, s * .74);
       dum.position.set(x, y + 3.55 * s, z); dum.updateMatrix(); this.leaf2.setMatrixAt(i, dum.matrix);
-      if (rng() < .28) c.setHSL(.94 + rng() * .04, .6, .8);
-      else c.setHSL(.3 + rng() * .08, .36, .5 + rng() * .1);
+      if (rng() < .28) c.setHSL(.94 + rng() * .04, .58, .77);
+      else c.setHSL(.285 + rng() * .07, .42, .42 + rng() * .09);
       this.leaf1.setColorAt(i, c);
+      c.offsetHSL(0, .02, .05);
       this.leaf2.setColorAt(i, c);
       // Record the already-generated transform without drawing from the shared
       // RNG; new branches/canopies must not reshuffle later meadow systems.
       this.treeData.push({ x, z, y, scale: s, rotation: r, type: i % 4 });
-      this.colliders.push({ x, z, r: .38 * s });
+      this.colliders.push({ x, z, r: .72 * s });
     }
-    [this.trunk, this.leaf1, this.leaf2].forEach((m) => { m.castShadow = true; scene.add(m); });
+    [this.trunk, this.leaf1, this.leaf2].forEach((m) => { m.castShadow = true; m.receiveShadow = true; scene.add(m); });
   }
 
   _buildTreeDetails() {
@@ -92,6 +159,9 @@ export class Environment {
     const canopyMaterial = this.leaf1.material;
     this.leaf3 = new THREE.InstancedMesh(canopyGeometry, canopyMaterial, count * 4);
     this.leafCrown = new THREE.InstancedMesh(canopyGeometry, canopyMaterial, count);
+    this.treeRoots = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(.54, .95, 7), branchMaterial, count
+    );
     const color = new THREE.Color();
 
     for (let i = 0; i < count; i++) {
@@ -99,6 +169,12 @@ export class Environment {
       this.leaf1.getColorAt(i, color);
       const branchCount = 2 + (tree.type % 3);
       const canopyWidth = [1.18, .88, 1.34, 1.02][tree.type];
+      dum.position.set(tree.x, tree.y + .06 * s, tree.z);
+      dum.rotation.set(0, tree.rotation, 0);
+      dum.scale.set(s * 1.05, s * .9, s * 1.05);
+      dum.updateMatrix();
+      this.treeRoots.setMatrixAt(i, dum.matrix);
+
       dum.scale.set(s * canopyWidth, s * (1.12 + tree.type * .045), s * (1.02 + (tree.type % 2) * .12));
       dum.position.set(tree.x, tree.y + (2.55 + tree.type * .12) * s, tree.z); dum.updateMatrix(); this.leaf1.setMatrixAt(i, dum.matrix);
       dum.scale.set(s * canopyWidth * .76, s * [1.05, 1.28, .86, 1.16][tree.type], s * canopyWidth * .72);
@@ -121,12 +197,20 @@ export class Environment {
           tree.z + Math.sin(angle) * .78 * s
         );
         dum.rotation.set(0, angle, 0);
-        dum.scale.setScalar(s * .62);
+        dum.scale.setScalar(s * .68);
         dum.updateMatrix();
         this.leaf3.setMatrixAt(i * 4 + j, dum.matrix);
         this.leaf3.setColorAt(i * 4 + j, color);
       }
 
+      // Unused branch/canopy slots default to an identity matrix at the world origin
+      // (a stray green blob next to the spawn point), so hide them.
+      dum.position.set(0, -50, 0); dum.rotation.set(0, 0, 0); dum.scale.setScalar(0); dum.updateMatrix();
+      for (let j = branchCount; j < 4; j++) {
+        this.branches.setMatrixAt(i * 4 + j, dum.matrix);
+        this.leaf3.setMatrixAt(i * 4 + j, dum.matrix);
+        this.leaf3.setColorAt(i * 4 + j, color);
+      }
       dum.position.set(tree.x + (tree.type - 1.5) * .12 * s, tree.y + (3.95 + tree.type * .08) * s, tree.z);
       dum.rotation.set(0, tree.rotation, 0);
       dum.scale.set(s * [.72, .9, .65, .82][tree.type], s * [.8, .72, .96, .84][tree.type], s * [.78, .86, .7, .92][tree.type]);
@@ -135,7 +219,7 @@ export class Environment {
       this.leafCrown.setColorAt(i, color);
     }
 
-    [this.branches, this.leaf3, this.leafCrown].forEach((mesh) => {
+    [this.branches, this.leaf3, this.leafCrown, this.treeRoots].forEach((mesh) => {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.instanceMatrix.needsUpdate = true;
@@ -152,7 +236,7 @@ export class Environment {
     for (let i = 0; i < N; i++) {
       let x, z;
       do { x = (rng() - .5) * 180; z = (rng() - .5) * 180; }
-      while (Math.hypot(x, z) < 3 || Math.hypot(x - 24, z + 18) < 9 || (Math.abs(x + 22) < 17 && Math.abs(z) < 14) || (Math.abs(x - 24) < 12 && Math.abs(z + 18) < 3.5));
+      while (Math.hypot(x, z) < 3 || Math.hypot(x - 24, z + 18) < 9);
       dum.rotation.set(0, 0, 0);
       dum.scale.setScalar(.7 + rng() * .8);
       dum.position.set(x, terrain.height(x, z) + .2, z);
@@ -185,50 +269,104 @@ export class Environment {
   _buildGrass() {
     const { rng, terrain, scene, _dummy: dum, _color: c } = this;
     const N = 2600;
-    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, side: THREE.DoubleSide });
-    const blade = new THREE.ConeGeometry(.09, .75, 3);
-    blade.translate(0, .375, 0);
-    addSway(mat, this.timeUniform, .3, '1.8', 0);
-    this.grass = new THREE.InstancedMesh(blade, mat, N);
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .92, side: THREE.DoubleSide });
+    const tuftGeo = createGrassTuftGeometry();
+    addSway(mat, this.timeUniform, .22, '1.9', 0);
+    this.grass = new THREE.InstancedMesh(tuftGeo, mat, N);
+    const inWaterOrCabin = (x, z) => {
+      if (Math.hypot(x + 42, z - 42) < 6.4) return true;
+      if (terrain._riverDist && terrain._riverDist(x, z).dist < 2.6) return true;
+      if (Math.hypot(x + 39, z - 12) < 5.0 || Math.hypot(x - 57, z - 39) < 4.0) return true;
+      return false;
+    };
     for (let i = 0; i < N; i++) {
       let x, z;
       do { x = (rng() - .5) * 190; z = (rng() - .5) * 190; }
-      while (Math.hypot(x - 24, z + 18) < 9.5 || (Math.abs(x + 22) < 17 && Math.abs(z) < 14) || (Math.abs(x - 24) < 12 && Math.abs(z + 18) < 3.5));
-      dum.rotation.set(0, rng() * 6, 0);
-      dum.scale.set(1, .7 + rng() * .9, 1);
-      dum.position.set(x, terrain.height(x, z), z);
+      while (Math.hypot(x - 24, z + 18) < 9.5);
+      const ry = rng() * 6, sy = .75 + rng() * .95, colHue = .265 + rng() * .065, colL = .40 + rng() * .12;
+      if (inWaterOrCabin(x, z)) {
+        dum.position.set(0, -50, 0); dum.scale.setScalar(0);
+      } else {
+        dum.rotation.set(0, ry, 0);
+        dum.scale.set(1.05, sy, 1.05);
+        dum.position.set(x, terrain.height(x, z) - .06, z);
+      }
       dum.updateMatrix();
       this.grass.setMatrixAt(i, dum.matrix);
-      this.grass.setColorAt(i, c.setHSL(.27 + rng() * .06, .4, .45 + rng() * .15));
+      this.grass.setColorAt(i, c.setHSL(colHue, .44, colL));
     }
     scene.add(this.grass);
+
+    // Extra dense lush grass tufts around meadow, riverbanks, pond shores, and forest edges
+    // using an isolated deterministic PRNG so the main world RNG stays untouched.
+    const M = 4500;
+    let seed = 0x7711aa33;
+    const lrand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+    this.meadowTufts = new THREE.InstancedMesh(tuftGeo, mat, M);
+    for (let i = 0; i < M; i++) {
+      let x = 0, z = 0, ok = false;
+      for (let t = 0; t < 12; t++) {
+        x = (lrand() - .5) * 185;
+        z = (lrand() - .5) * 185;
+        if (Math.hypot(x - 24, z + 18) >= 9.6 && !inWaterOrCabin(x, z)) { ok = true; break; }
+      }
+      if (!ok) {
+        dum.position.set(0, -50, 0); dum.scale.setScalar(0);
+      } else {
+        const sc = .85 + lrand() * 1.1;
+        dum.rotation.set(0, lrand() * 6.28, 0);
+        dum.scale.set(1.15, sc, 1.15);
+        dum.position.set(x, terrain.height(x, z) - .06, z);
+      }
+      dum.updateMatrix();
+      this.meadowTufts.setMatrixAt(i, dum.matrix);
+      this.meadowTufts.setColorAt(i, c.setHSL(.26 + lrand() * .07, .43 + lrand() * .09, .39 + lrand() * .15));
+    }
+    this.meadowTufts.instanceMatrix.needsUpdate = true;
+    if (this.meadowTufts.instanceColor) this.meadowTufts.instanceColor.needsUpdate = true;
+    scene.add(this.meadowTufts);
   }
 
   _buildWater() {
     const { rng, terrain, scene } = this;
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 128;
+    canvas.width = canvas.height = 256;
     {
       const x = canvas.getContext('2d');
-      x.fillStyle = '#5eb5d0';
-      x.fillRect(0, 0, 128, 128);
-      x.fillStyle = 'rgba(221,250,255,.18)';
-      for (let row=0; row<8; row++) x.fillRect(0,row*18,128,2);
-      x.strokeStyle = 'rgba(255,255,255,.55)';
+      x.fillStyle = '#5ba8c4';
+      x.fillRect(0, 0, 256, 256);
+      if (typeof x.createRadialGradient === 'function') {
+        const g = x.createRadialGradient(128, 128, 18, 128, 128, 128);
+        g.addColorStop(0, '#448fad');
+        g.addColorStop(.62, '#5ba8c4');
+        g.addColorStop(.88, '#77bfd6');
+        g.addColorStop(1, '#9ad6e3');
+        x.fillStyle = g;
+        x.fillRect(0, 0, 256, 256);
+      }
+      x.strokeStyle = 'rgba(255,255,255,.45)';
       x.lineWidth = 2;
-      for (let i = 0; i < 10; i++) {
-        const px = rng() * 128, py = rng() * 128, r = 6 + rng() * 10;
+      for (let i = 0; i < 18; i++) {
+        const px = rng() * 256, py = rng() * 256, r = 8 + rng() * 16;
         x.beginPath(); x.arc(px, py, r, .2, 2.3); x.stroke();
       }
     }
     this.waterTexture = new THREE.CanvasTexture(canvas);
     this.waterTexture.wrapS = this.waterTexture.wrapT = THREE.RepeatWrapping;
-    this.waterTexture.repeat.set(5, 5);
-    this.water = new THREE.Mesh(createOrganicPondGeometry(10.64, 7.79),
-      new THREE.MeshStandardMaterial({ map: this.waterTexture, color: 0xb4e9f3, transparent: true, opacity: .92, roughness: .12, metalness: .08 }));
-    this.water.position.set(24, terrain.height(24, -18) + 1.4, -18);
-    this.water.name = 'forest-pond-water';
+    this.waterTexture.repeat.set(3, 3);
+    const wy = terrain.height(24, -18) + 1.4;
+    this.water = new THREE.Mesh(new THREE.CircleGeometry(9.6, 56),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, map: this.waterTexture, transparent: true, opacity: .84, roughness: .09, metalness: .14 }));
+    this.water.rotation.x = -Math.PI / 2;
+    this.water.position.set(24, wy, -18);
     scene.add(this.water);
+
+    // Subtle sunlit shallow shore shimmer ring around the pond edge.
+    this.pondGlowRing = new THREE.Mesh(new THREE.RingGeometry(8.3, 9.75, 56),
+      new THREE.MeshBasicMaterial({ color: 0xecfcff, transparent: true, opacity: .18, side: THREE.DoubleSide, depthWrite: false }));
+    this.pondGlowRing.rotation.x = -Math.PI / 2;
+    this.pondGlowRing.position.set(24, wy + .012, -18);
+    scene.add(this.pondGlowRing);
   }
 
   _buildStars() {

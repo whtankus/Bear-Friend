@@ -15,8 +15,8 @@ const FLOATERS = {
   peekaboo: ['🙈', '👀'], feed: ['🍓', '😋'], sleep: ['💤', '💤', '💤'],
 };
 
-// Emote state, the emote tray, and applying the active emote to the player and
-// (slightly delayed) to the companion bear.
+// Emote state, the emote tray, clicking bears in 3D to greet/pet, and
+// applying the active emote to the player and (slightly delayed) companion bear.
 export class Emotes {
   constructor(game) {
     this.game = game;
@@ -42,7 +42,6 @@ export class Emotes {
     });
   }
 
-
   _pickBear(event) {
     if (!this._down || Math.hypot(event.clientX - this._down.x, event.clientY - this._down.y) > 7) return;
     this._down = null;
@@ -57,8 +56,11 @@ export class Emotes {
     let node = hits[0].object;
     while (node.parent && node !== roots[0] && node !== roots[1]) node = node.parent;
     this.selectedBear = node === roots[1] ? 'companion' : 'player';
-    this.game.hud.floatUp(this.selectedBear === 'companion' ? '🐻‍❄️' : '🐻');
-    this.toggleTray();
+    if (this.selectedBear === 'companion' && this.game.interaction) {
+      this.game.interaction.interact('companion');
+    } else {
+      this.play(this.id === 'wave' ? 'dance' : 'wave');
+    }
   }
 
   toggleTray() {
@@ -68,6 +70,7 @@ export class Emotes {
   play(id) {
     const g = this.game, d = EMOTES.find((x) => x[0] === id);
     if (!d) return;
+    if (id === 'dance' && g.interaction && g.interaction.sitting) g.interaction.standUp();
     this.id = id;
     this.t = 0;
     this.pairId = id;
