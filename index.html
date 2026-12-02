@@ -37,5 +37,13 @@
 <div id="sheet" hidden><div id="sh-h"><b id="sh-t"></b><button class="pill g" id="sh-x" type="button">✕</button></div><div id="sh-b"></div></div>
 <div id="fade"></div>
 <div id="hint">↻ Rotate to landscape for the best view</div>
-<script type="module" src="./src/main.js"></script>
+<script type="module">
+  try {
+    const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.119.2');
+    window.createBearFriendSupabaseClient = createClient;
+  } catch (error) {
+    console.warn('Bear-Friend online services could not load. Single-player mode remains available.', error);
+  }
+  await import('./src/main.js');
+</script>
 </body></html>
