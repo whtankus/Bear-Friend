@@ -20,7 +20,7 @@ export class ChatSystem {
     this.lastTypingAt = 0;
     this.overlay = document.createElement('div');
     this.overlay.id = 'chat-bubbles';
-    this.overlay.setAttribute('aria-hidden', 'true');
+    this.overlay.setAttribute?.('aria-hidden', 'true');
     document.body.appendChild(this.overlay);
     this.disposed = false;
   }
