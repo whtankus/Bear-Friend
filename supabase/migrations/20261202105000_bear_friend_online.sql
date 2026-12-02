@@ -129,7 +129,7 @@ create policy "Friends can invite to their world" on public.world_invites
     )
   );
 create policy "Guests can accept or decline invites" on public.world_invites
-  for update to authenticated using ((select auth.uid()) = guest_id and status = 'pending')
+  for update to authenticated using ((select auth.uid()) = guest_id and status = 'pending' and expires_at > now())
   with check ((select auth.uid()) = guest_id and status in ('accepted','declined'));
 
 grant select, update on public.profiles to authenticated;
@@ -148,6 +148,7 @@ using (
     where (select realtime.topic()) = 'bear-friend-world:' || i.room_id::text
       and (select auth.uid()) in (i.host_id, i.guest_id)
       and i.status in ('pending','accepted')
+      and i.expires_at > now()
   )
 );
 create policy "Friend invite participants can publish to their world channel"
