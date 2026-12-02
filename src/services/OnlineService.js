@@ -295,6 +295,8 @@ export class OnlineService {
     });
     this.worldChannel
       .on('broadcast', { event: 'state' }, ({ payload }) => this._receiveWorldState(payload))
+      .on('broadcast', { event: 'chat' }, ({ payload }) => this.game.chat?.receive(payload))
+      .on('broadcast', { event: 'typing' }, ({ payload }) => this.game.chat?.receiveTyping(payload))
       .on('presence', { event: 'sync' }, () => {
         const state = this.worldChannel.presenceState();
         const ids = Object.values(state).flat().map((item) => item.userId).filter(Boolean);
@@ -337,7 +339,7 @@ export class OnlineService {
       this.remotePlayers.set(payload.userId, bear);
     }
     bear.target = { x: Number(payload.x) || 0, y: Number(payload.y) || 0, z: Number(payload.z) || 0 };
-    if (!bear._positioned) { bear.root.position.set(bear.target.x, bear.target.y, bear.target.z); bear._positioned = true; }
+    if (!bear._positioned) { bear.root.position.set(bear.target.x, bear.target.y, bear.target.z); bear._positioned = true; this._notify(); }
     bear.root.rotation.y = Number(payload.face) || 0;
     bear.body.rotation.z = Number(payload.tilt) || 0;
     bear.remoteUsername = String(payload.username || 'Bear').slice(0, 20);
@@ -369,6 +371,7 @@ export class OnlineService {
   }
 
   async leaveWorld(restore = true) {
+    this.game.chat?.onWorldLeft();
     if (this.worldChannel && this.client) await this.client.removeChannel(this.worldChannel);
     this.worldChannel = null;
     this.worldRoomId = null;

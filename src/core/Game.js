@@ -22,6 +22,7 @@ import { SaveManager } from '../systems/SaveManager.js';
 import { OnlineService } from '../services/OnlineService.js';
 import { QuestManager } from '../systems/QuestManager.js';
 import { CollectibleManager } from '../systems/CollectibleManager.js';
+import { ChatSystem } from '../systems/ChatSystem.js';
 import { ParticleSystem } from '../systems/ParticleSystem.js';
 import { InteractionManager } from '../systems/InteractionManager.js';
 import { Emotes } from '../interactions/Emotes.js';
@@ -113,6 +114,7 @@ export class Game {
     this.audio = new AudioManager({ disposer: this.disposer, rng: this.rng });
     this.save = new SaveManager();
     this.online = new OnlineService(this, this.onlineClient);
+    this.chat = new ChatSystem(this);
     this.quests = new QuestManager(this);
     this.emotes = new Emotes(this);
     this.menus = new Menus(this);
@@ -215,6 +217,7 @@ export class Game {
     const terrain = this.terrain, P = this.player.physics, mode = terrain.mode;
     this.player.update(dt, alpha, tm);
     if (this.online) this.online.update(dt);
+    if (this.chat) this.chat.update(dt);
     const { ix, iy, iz } = this.player;
     const bx = terrain.boundX, bz = terrain.boundZ;
     const sitting = !!(this.interaction && this.interaction.sitting);
@@ -266,6 +269,7 @@ export class Game {
     if (this._disposed) return;
     this._disposed = true;
     if (this.loop) this.loop.dispose();
+    if (this.chat) this.chat.dispose();
     if (this.online) this.online.dispose();
     this.disposer.dispose();
     if (this.scene) {

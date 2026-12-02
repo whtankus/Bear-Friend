@@ -2,10 +2,11 @@ import { escapeHtml, requireElement } from '../core/util.js';
 import { QUESTS, LANDMARKS, BOND_RANKS } from '../systems/QuestManager.js';
 import { BEAR_COLORS, BEAR_ACCESSORIES, applyBearColor, applyBearAccessory } from '../characters/Bear.js';
 import { applySettings } from './Settings.js';
+import { QUICK_CHAT } from '../systems/ChatSystem.js';
 
 // Mock directory used by the friend search (no server yet).
 const DIRECTORY = ['Mochi', 'Pip', 'Luna', 'Clover', 'Bubbles', 'Maple', 'Sunny', 'Biscuit', 'Honey Bear'];
-const TITLES = { quests: '📜 Daily quests', journal: '📖 Journal & Bond', friends: '👥 Friends', settings: '⚙️ Settings & Wardrobe' };
+const TITLES = { quests: '📜 Daily quests', journal: '📖 Journal & Bond', friends: '👥 Friends', chat: '💬 Bear Friends Chat', settings: '⚙️ Settings & Wardrobe' };
 
 // The side sheet with the Daily quests, Journal, Friends and Settings panels.
 // Every name that reaches innerHTML goes through escapeHtml.
@@ -13,7 +14,7 @@ export class Menus {
   constructor(game) {
     this.game = game;
     this.online = game.online;
-    if (this.online) this.online.onChange = () => { if (this.current === 'friends') this.render(); };
+    if (this.online) this.online.onChange = () => { if (this.current === 'friends' || this.current === 'chat') this.render(); };
     this.current = null;
     this.sheet = requireElement('sheet');
     this.body = requireElement('sh-b');
@@ -22,6 +23,12 @@ export class Menus {
     d.on(requireElement('sh-x'), 'click', () => this.close());
     d.on(this.sheet, 'click', (e) => this._onClick(e));
     d.on(this.sheet, 'input', (e) => this._onInput(e));
+    d.on(this.sheet, 'keydown', (e) => {
+      if (e.key === 'Enter' && e.target.id === 'chat-input') {
+        e.preventDefault();
+        void this._sendChat(e.target.value);
+      }
+    });
   }
 
   open(panel) {
@@ -38,10 +45,18 @@ export class Menus {
   }
 
   render() {
+    const draft = this.current === 'chat' ? this.body.querySelector?.('#chat-input')?.value : null;
     if (this.current === 'quests') this.body.innerHTML = this._quests();
     else if (this.current === 'journal') this.body.innerHTML = this._journal();
     else if (this.current === 'friends') this.body.innerHTML = this._friends();
+    else if (this.current === 'chat') this.body.innerHTML = this._chat();
     else if (this.current === 'settings') this.body.innerHTML = this._settings();
+    if (this.current === 'chat') {
+      const input = this.body.querySelector?.('#chat-input');
+      if (input && draft) input.value = draft;
+      const history = this.body.querySelector?.('#chat-history');
+      if (history) history.scrollTop = history.scrollHeight;
+    }
   }
 
   _quests() {
@@ -104,7 +119,13 @@ export class Menus {
       }).join('')
       : '<small>No pending friend requests.</small>';
     const friends = online.friends.length
-      ? online.friends.map((p) => '<div class="row rt"><span>🐻 <b>' + escapeHtml(p.username) + '</b> <small>' + (online.onlineIds?.has(p.id) ? '🟢 online' : '⚪ offline') + '</small></span>' + (online.worldRole === 'guest' ? '' : '<button class="pill" data-a="world-invite" data-id="' + p.id + '">Invite to world</button>') + '</div>').join('')
+      ? online.friends.map((p) => {
+        const nearby = this.game.chat?.isNear(p.id);
+        const muted = this.game.chat?.muted.has(p.id);
+        return '<div class="row"><div class="rt"><span>🐻 <b>' + escapeHtml(p.username) + '</b> <small>' + (nearby ? '🟢 nearby' : (online.onlineIds?.has(p.id) ? '🟢 online' : '⚪ offline')) + '</small></span>'
+          + (nearby ? '<button class="pill" data-a="chat-open" data-id="' + p.id + '">' + (muted ? 'Chat (muted)' : 'Chat') + '</button>' : (online.worldRole === 'guest' ? '' : '<button class="pill" data-a="world-invite" data-id="' + p.id + '">Invite to world</button>'))
+          + '</div></div>';
+      }).join('')
       : '<div class="row">No friends yet. Search for a username above.</div>';
     const invitations = online.invites.filter((i) => i.guest_id === online.user.id && i.status === 'pending' && Date.parse(i.expires_at) > Date.now());
     const inviteHtml = invitations.length
@@ -121,6 +142,36 @@ export class Menus {
 
   _friends() {
     return this.online ? this._onlineFriends() : '<div class="row">Online services are unavailable.</div>';
+  }
+
+  _chat() {
+    const chat = this.game.chat, friend = chat.activeFriend;
+    if (!friend) return '<div class="row">Choose a nearby Bear Friend to start chatting.</div><button class="pill g" data-a="chat-back">Back to friends</button>';
+    const messages = chat.messages.map((m) => {
+      const own = m.sender_id === this.online.user?.id;
+      return '<div class="chat-line ' + (own ? 'own' : 'theirs') + '"><small>' + (own ? 'You' : escapeHtml(friend.username)) + '</small><div>' + escapeHtml(m.message) + '</div></div>';
+    }).join('') || '<div class="chat-empty">Say hello to your friend!</div>';
+    const near = chat.isNear(friend.id);
+    const muted = chat.muted.has(friend.id);
+    return '<div class="chat-head"><button class="pill g" data-a="chat-back">← Friends</button><b>🐻 @' + escapeHtml(friend.username) + '</b><span class="chat-near">' + (near ? 'Nearby' : 'Out of range') + '</span></div>'
+      + '<div class="chat-safety">Friends-only chat · Messages appear above nearby bears and fade after a few seconds.</div>'
+      + '<div class="chat-history" id="chat-history">' + messages + '</div>'
+      + '<b class="chat-quick-label">Quick chat</b><div class="chat-quick">' + QUICK_CHAT.map((phrase, i) => '<button type="button" class="pill g" data-a="chat-quick" data-i="' + i + '">' + escapeHtml(phrase) + '</button>').join('') + '</div>'
+      + (muted ? '<div class="row">You have muted this player. Unmute to see their chat bubbles.</div>' : '')
+      + '<div class="chat-compose"><input id="chat-input" type="text" maxlength="60" placeholder="Write a kind message…" autocomplete="off"' + (!near ? ' disabled' : '') + '><button class="pill" data-a="chat-send"' + (!near ? ' disabled' : '') + '>Send</button></div>'
+      + '<div class="chat-actions"><button class="pill g" data-a="chat-mute">' + (muted ? 'Unmute' : 'Mute') + '</button><button class="pill g" data-a="chat-report"' + (!chat.messages.length ? ' disabled' : '') + '>Report</button><button class="pill g" data-a="chat-block">Block</button></div>'
+      + '<small class="chat-safety">No links, email addresses or phone numbers. Keep messages under 60 characters. Please be respectful.</small>';
+  }
+
+  async _sendChat(text) {
+    const input = this.body.querySelector('#chat-input');
+    if (input) input.value = '';
+    try {
+      await this.game.chat.send(text);
+    } catch (error) {
+      this.game.online.message = error?.message || 'Message could not be sent.';
+      this.render();
+    }
   }
 
 
@@ -148,6 +199,45 @@ export class Menus {
     const g = this.game, Q = g.save.data, b = e.target.closest('[data-a]');
     if (!b) return;
     const a = b.dataset.a, n = b.dataset.n;
+    if (a.startsWith('chat-')) {
+      const chat = g.chat;
+      const friend = chat.activeFriend;
+      try {
+        if (a === 'chat-open') {
+          const target = this.online.friends.find((p) => p.id === b.dataset.id);
+          if (!target) throw new Error('This player is no longer in your friends list.');
+          await chat.open(target);
+          this.current = 'chat';
+          this.title.textContent = '💬 @' + target.username;
+        } else if (a === 'chat-back') {
+          chat.activeFriend = null;
+          this.current = 'friends';
+          this.title.textContent = TITLES.friends;
+        } else if (a === 'chat-send') {
+          await this._sendChat(this.body.querySelector('#chat-input')?.value || '');
+          return;
+        } else if (a === 'chat-quick') {
+          const phrase = QUICK_CHAT[Number(b.dataset.i)];
+          if (phrase) await chat.send(phrase);
+        } else if (a === 'chat-mute') {
+          chat.toggleMute(friend.id);
+        } else if (a === 'chat-block') {
+          if (!window.confirm('Block this player? They will no longer be able to chat with you.')) return;
+          await chat.block(friend.id);
+          this.current = 'friends';
+          this.title.textContent = TITLES.friends;
+        } else if (a === 'chat-report') {
+          const last = [...chat.messages].reverse().find((m) => m.sender_id === friend.id);
+          if (!last) throw new Error('There is no message to report yet.');
+          await chat.report(friend.id, last.id);
+          this.online.message = 'Report sent. Thank you for helping keep Bear-Friend safe.';
+        }
+      } catch (error) {
+        this.online.message = error?.message || 'Chat action failed.';
+      }
+      this.render();
+      return;
+    }
     if (a.startsWith('auth-') || a.startsWith('friend-') || a.startsWith('world-')) {
       const online = this.online;
       const value = (id) => this.body.querySelector('#' + id)?.value || '';
@@ -193,7 +283,10 @@ export class Menus {
 
   _onInput(e) {
     const g = this.game, Q = g.save.data, t = e.target;
-    if (t.id === 'fs') {
+    if (t.id === 'chat-input') {
+      this.game.chat?.sendTyping();
+    }
+    else if (t.id === 'fs') {
       const results = requireElement('fres');
       if (t.value.trim().length < 2) { results.innerHTML = '<small>Enter at least 2 characters to search.</small>'; return; }
       results.innerHTML = '<small>Searching…</small>';
