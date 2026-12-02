@@ -110,14 +110,14 @@ export class Menus {
       }).join('')
       : '<small>No pending friend requests.</small>';
     const friends = online.friends.length
-      ? online.friends.map((p) => '<div class="row rt"><span>🐻 <b>' + escapeHtml(p.username) + '</b> <small>' + (online.onlineIds?.has(p.id) ? '🟢 online' : '⚪ offline') + '</small></span><button class="pill" data-a="world-invite" data-id="' + p.id + '">Invite to world</button></div>').join('')
+      ? online.friends.map((p) => '<div class="row rt"><span>🐻 <b>' + escapeHtml(p.username) + '</b> <small>' + (online.onlineIds?.has(p.id) ? '🟢 online' : '⚪ offline') + '</small></span>' + (online.worldRole === 'guest' ? '' : '<button class="pill" data-a="world-invite" data-id="' + p.id + '">Invite to world</button>') + '</div>').join('')
       : '<div class="row">No friends yet. Search for a username above.</div>';
     const invitations = online.invites.filter((i) => i.guest_id === online.user.id && i.status === 'pending' && Date.parse(i.expires_at) > Date.now());
     const inviteHtml = invitations.length
       ? '<b>World invitations</b>' + invitations.map((i) => '<div class="row rt"><span>🏡 Invitation to join a friend</span><span><button class="pill" data-a="world-accept" data-id="' + i.id + '">Join</button> <button class="pill g" data-a="world-decline" data-id="' + i.id + '">Decline</button></span></div>').join('')
       : '';
     const outgoing = online.outgoing.length ? '<small>' + online.outgoing.length + ' friend request(s) awaiting a reply.</small>' : '';
-    const worldStatus = online.worldChannel ? '<div class="row rt"><span>🌍 Connected to a friend’s world</span><button class="pill g" data-a="world-leave">Leave world</button></div>' : '';
+    const worldStatus = online.worldChannel ? '<div class="row rt"><span>🌍 ' + (online.worldRole === 'host' ? 'Hosting a shared world' : 'Visiting a friend’s world') + '</span><button class="pill g" data-a="world-leave">Leave world</button></div>' : '';
     return '<div class="row rt"><span>Signed in as <b>@' + escapeHtml(profile.username || 'loading') + '</b></span><button class="pill g" data-a="auth-signout">Log out</button></div>' + worldStatus
       + '<input type="search" id="fs" placeholder="Search by username…" autocomplete="off"><div id="fres"><small>Enter at least 2 characters to search.</small></div>'
       + incoming + outgoing + '<b>Friends</b>' + friends + inviteHtml
