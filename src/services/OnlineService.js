@@ -316,6 +316,9 @@ export class OnlineService {
   }
 
   update(dt) {
+    for (const bear of this.remotePlayers.values()) {
+      if (bear.target) bear.root.position.lerp(bear.target, Math.min(1, dt * 12));
+    }
     if (!this.worldChannel || !this.user) return;
     this.worldElapsed += dt;
     if (this.worldElapsed < .1) return;
@@ -334,9 +337,6 @@ export class OnlineService {
       tilt: Math.sin(performance.now() * .006) * Math.min(.08, Math.hypot(p.vx, p.vz) * .008),
     };
     this.worldChannel.send({ type: 'broadcast', event: 'state', payload });
-    for (const bear of this.remotePlayers.values()) {
-      if (bear.target) bear.root.position.lerp(bear.target, Math.min(1, dt * 12));
-    }
   }
 
   async leaveWorld(restore = true) {
