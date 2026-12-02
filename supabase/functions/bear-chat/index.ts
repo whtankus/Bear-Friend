@@ -86,10 +86,17 @@ Deno.serve(async (req: Request) => {
 
     if (action === 'report') {
       const messageId = String(body.message_id || '');
+      if (!/^[0-9a-f-]{36}$/i.test(messageId)) return respond(400, { error: 'Choose a chat message to report.' });
+      const { data: reportedMessage, error: messageError } = await admin.from('bear_chat_messages')
+        .select('id').eq('id', messageId)
+        .or('and(sender_id.eq.' + userId + ',recipient_id.eq.' + friendId + '),and(sender_id.eq.' + friendId + ',recipient_id.eq.' + userId + ')')
+        .maybeSingle();
+      if (messageError) throw messageError;
+      if (!reportedMessage) return respond(404, { error: 'That chat message could not be found.' });
       const { error } = await admin.from('bear_chat_reports').insert({
         reporter_id: userId,
         reported_id: friendId,
-        message_id: /^[0-9a-f-]{36}$/i.test(messageId) ? messageId : null,
+        message_id: messageId,
         reason: 'inappropriate chat',
       });
       if (error) throw error;
