@@ -30,7 +30,7 @@ console.log('T1 dispose releases everything');
   ok(env.audioContexts.every((c) => c.state === 'closed'), 'AudioContext closed');
   ok(env.body.children.length === 0, 'floating emoji elements removed');
   const mine = REGISTRY.slice(r0), und = mine.filter((x) => !x.store.__disposed);
-  ok(und.length === 0, 'all ' + mine.length + ' geometries/materials/textures/renderer disposed' + (und.length ? ' — undisposed: ' + und.map((x) => x.name + ':' + JSON.stringify(x.store.__args && x.store.__args[0])).join(' | ') : ''));
+  ok(und.length === 0, 'all ' + mine.length + ' geometries/materials/textures/renderer disposed' + (und.length ? ' — undisposed: ' + und.map((x) => x.name).join(',') : ''));
   const n = LOG.length; env.win('keydown', { type: 'keydown', code: 'KeyW', key: 'w', target: { tagName: 'BODY' }, preventDefault() {} }); env.frame(16);
   ok(LOG.length === n, 'no input or frame work happens after dispose');
   let threw = false; try { game.dispose(); } catch (e) { threw = true; } ok(!threw, 'dispose() is idempotent');
