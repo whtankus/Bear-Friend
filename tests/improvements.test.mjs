@@ -78,13 +78,14 @@ assert.equal(interaction.interact(), true, 'forages berries from bush');
 assert.equal(save.data.berries, 1, 'adds berry to basket');
 assert.equal(extras.forageBush(bush, 5), false, 'cannot re-forage same bush immediately');
 
-// Feed berry to Mochi
-const mp = game.companionBear.root.position;
-P.x = mp.x; P.z = mp.z;
+// Feed berry to the remaining white bunny companion.
+const bp = game.bunny.group.position;
+P.x = bp.x; P.z = bp.z;
 game._frame(1 / 60, 0, 6);
-assert.equal(interaction.interact('companion'), true, 'feeds berry to Mochi');
+assert.equal(interaction.activeTarget?.id, 'bunny', 'detects Bunny beside the player');
+assert.equal(interaction.interact(), true, 'feeds berry to Bunny');
 assert.equal(save.data.berries, 0, 'consumes berry when feeding');
-assert.ok(save.data.bond >= 5, 'increases companion bond');
+assert.ok(save.data.bond >= 3, 'increases friendship bond with Bunny');
 
 // Befriend deer
 const deer = meadowLife.animals.find((a) => a.userData.kind === 'deer');
@@ -108,4 +109,4 @@ game.menus.open('settings');
 assert.ok(env.els['sh-b'].innerHTML.includes('Bear accessory'), 'settings panel renders wardrobe accessories');
 
 game.dispose();
-console.log('Improvements tests passed: accessories, sit pose, interactions, berries, bond, landmarks, campfire, particles');
+console.log('Improvements tests passed: accessories, sit pose, bunny feeding, interactions, berries, bond, landmarks, campfire, particles');

@@ -13,8 +13,7 @@ export const BEAR_ACCESSORIES = [
   { id: 'crown', name: 'Starlight Crown', icon: '👑', req: 100 },
 ];
 
-// Builds the placeholder character meshes from the prototype: a brown bear and a
-// cream bear with a pink bow (and, via blob(), the white bunny).
+// Builds the player's bear and the white bunny's shared cartoon-style character meshes.
 export class BearFactory {
   constructor(scene, shared) {
     this.scene = scene;
@@ -27,7 +26,7 @@ export class BearFactory {
     this.inner = mat(0xe7a98f);
     this.cheek = mat(0xf0a3b4);
     this.pad = mat(0xf0a3b4);
-    this.bowMat = mat(0xf27fa6);
+    this.bowMat = null;
     this.white = mat(0xffffff);
   }
 
@@ -132,7 +131,11 @@ export class BearFactory {
 
   // Returns the bear rig: { root, body, head, fur, ol, ph, ph0, sg, armL, armR, legL, legR, ... }.
   makeBear(furColor, muzzleColor, bow, phase0, outlineColor) {
-    const { mat, nose, eye, inner, cheek, pad, bowMat, white } = this;
+    const { mat, nose, eye, inner, cheek, pad, white } = this;
+    // The pink bow material is created only for an actual bow-wearing bear.
+    // This keeps the single-player bear setup free of an unused GPU material.
+    if (bow && !this.bowMat) this.bowMat = mat(0xf27fa6);
+    const bowMat = this.bowMat;
     const blob = this.blob.bind(this);
     const fur = mat(furColor), muz = mat(muzzleColor);
     const ol = new THREE.MeshBasicMaterial({ color: outlineColor, side: THREE.BackSide });
