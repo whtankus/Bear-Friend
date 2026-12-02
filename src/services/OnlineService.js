@@ -126,7 +126,6 @@ export class OnlineService {
   async search(query) {
     this.searchResults = [];
     if (!this.user || String(query).trim().length < 2) {
-      this._notify();
       return [];
     }
     const { data, error } = await this.client.from('profiles')
@@ -140,7 +139,6 @@ export class OnlineService {
       ...this.outgoing.map((r) => r.receiver_id),
     ]);
     this.searchResults = (data || []).filter((p) => !ids.has(p.id));
-    this._notify();
     return this.searchResults;
   }
 
@@ -316,6 +314,7 @@ export class OnlineService {
   }
 
   update(dt) {
+    if (!this.enabled) return;
     for (const bear of this.remotePlayers.values()) {
       if (bear.target) bear.root.position.lerp(bear.target, Math.min(1, dt * 12));
     }
