@@ -2,7 +2,7 @@ import { escapeHtml, requireElement } from '../core/util.js';
 import { QUESTS, LANDMARKS, BOND_RANKS } from '../systems/QuestManager.js';
 import { BEAR_COLORS, BEAR_ACCESSORIES, applyBearColor, applyBearAccessory } from '../characters/Bear.js';
 import { applySettings } from './Settings.js';
-import { QUICK_CHAT } from '../systems/ChatSystem.js';
+import { QUICK_CHAT } from '../features/chat/ChatSystem.js';
 
 // Mock directory used by the friend search (no server yet).
 const DIRECTORY = ['Mochi', 'Pip', 'Luna', 'Clover', 'Bubbles', 'Maple', 'Sunny', 'Biscuit', 'Honey Bear'];
