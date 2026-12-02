@@ -82,44 +82,15 @@ function makeBarkTexture(baseHex, streakHex) {
 
 const FIREFLIES = 70;
 
-function pondOutline(angle, scale = 1) {
-  const irregular = 1 + .055 * Math.sin(angle * 3 + .45) + .035 * Math.cos(angle * 2 - .8) + .018 * Math.sin(angle * 5);
-  return {
-    x: Math.cos(angle) * 9.0 * irregular * scale,
-    y: Math.sin(angle) * 8.55 * (1 + .04 * Math.cos(angle * 3 + .7)) * scale,
-  };
-}
-
-function createPondSurfaceGeometry(innerScale = 1, outerScale = null) {
-  const geometry = new THREE.BufferGeometry();
-  const positions = [], normals = [], uvs = [];
-  const count = 96;
-  for (let i = 0; i < count; i++) {
-    const a0 = i / count * Math.PI * 2, a1 = (i + 1) / count * Math.PI * 2;
-    const p0 = pondOutline(a0, innerScale), p1 = pondOutline(a1, innerScale);
-    const c = { x: 0, y: 0 };
-    const tri = outerScale === null
-      ? [c, p0, p1]
-      : [pondOutline(a0, outerScale), pondOutline(a1, outerScale), p1,
-         pondOutline(a0, outerScale), p1, p0];
-    for (const p of tri) {
-      positions.push(p.x, p.y, 0);
-      normals.push(0, 0, 1);
-      uvs.push(.5 + p.x / 22, .5 + p.y / 22);
-    }
-  }
-  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
-  geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(normals), 3));
-  geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uvs), 2));
-  return geometry;
-}
-
 function createNaturalPondGeometry() {
-  return createPondSurfaceGeometry(1);
-}
-
-function createNaturalPondShoreGeometry() {
-  return createPondSurfaceGeometry(.985, 1.11);
+  const shape = new THREE.Shape();
+  shape.moveTo(-8.8, -1.4);
+  shape.bezierCurveTo(-10.1, -5.4, -6.6, -9.35, -1.5, -9.05);
+  shape.bezierCurveTo(3.4, -9.55, 8.75, -6.3, 9.15, -1.8);
+  shape.bezierCurveTo(9.8, 2.8, 6.1, 7.9, 1.5, 8.65);
+  shape.bezierCurveTo(-3.5, 9.35, -8.9, 6.0, -9.15, 1.7);
+  shape.bezierCurveTo(-9.35, .5, -9.1, -.5, -8.8, -1.4);
+  return new THREE.ShapeGeometry(shape, 64);
 }
 
 // The meadow: trees, flowers, clouds, grass, pond, stars and fireflies.
@@ -402,7 +373,7 @@ export class Environment {
     scene.add(this.water);
 
     // Subtle sunlit shallow shore shimmer ring around the pond edge.
-    this.pondGlowRing = new THREE.Mesh(createNaturalPondShoreGeometry(),
+    this.pondGlowRing = new THREE.Mesh(new THREE.RingGeometry(8.3, 9.75, 56),
       new THREE.MeshBasicMaterial({ color: 0xecfcff, transparent: true, opacity: .18, side: THREE.DoubleSide, depthWrite: false }));
     this.pondGlowRing.rotation.x = -Math.PI / 2;
     this.pondGlowRing.position.set(24, wy + .012, -18);
