@@ -86,10 +86,10 @@ async function launchGame() {
   }
 }
 
-loginTab.addEventListener('click', () => setMode('login'));
-signupTab.addEventListener('click', () => setMode('signup'));
+loginTab?.addEventListener('click', () => setMode('login'));
+signupTab?.addEventListener('click', () => setMode('signup'));
 
-form.addEventListener('submit', async (event) => {
+form?.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!client || launching) return;
   submit.disabled = true;
@@ -155,4 +155,4 @@ if (import.meta.hot) {
   import.meta.hot.dispose(() => { if (game) game.dispose(); });
 }
 
-void boot();
+if (gate && form && loginTab && signupTab && submit) void boot();
