@@ -107,6 +107,10 @@ try {
   };
   meadowScene.add(terrain.mesh);
   const meadow = new MeadowDetails(meadowScene, terrain);
+  assert.equal(meadow.fish.length, 3, 'the pond contains three animated fish');
+  assert.ok(meadow.fish.every((fish) => fish.name.startsWith('pond-fish-') && fish.children.length >= 4), 'each pond fish has a complete visible model');
+  meadow.update(1 / 60, 20);
+  assert.ok(meadow.fish.every((fish) => Number.isFinite(fish.position.x + fish.position.y + fish.position.z)), 'pond fish animation keeps transforms finite');
   assert.equal(terrain.mesh.material.map, meadow.groundTexture, 'meadow surface texture is assigned to terrain');
   assert.ok(meadow.path.geometry.attributes.position.count > 100, 'terrain-following path has a populated mesh');
   assert.equal(meadow.rocks.count, 72, 'a reduced rock count keeps the meadow open');
