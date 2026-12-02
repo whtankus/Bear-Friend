@@ -2,6 +2,7 @@ import { BEAR_COLORS, applyBearAccessory } from '../characters/Bear.js';
 
 const SUPABASE_URL = 'https://cxnbpdhcahayjwbpbtaz.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_KLRRzvV7K3s9d3QXJMLd-w_g5dpsB86';
+export const usernameToAuthEmail = (username) => String(username || '').trim().toLowerCase() + '@accounts.bearfriend.invalid';
 const hex = (value) => Number.parseInt(String(value).replace('#', ''), 16);
 
 export function createOnlineClient() {
@@ -98,26 +99,23 @@ export class OnlineService {
     this.leaveWorld(false);
   }
 
-  async signUp({ email, password, username }) {
+  async signUp({ password, username }) {
     const clean = String(username || '').trim().toLowerCase();
     if (!/^[a-z0-9_]{3,20}$/.test(clean)) throw new Error('Username must be 3–20 characters: letters, numbers or underscores.');
-    const { data, error } = await this.client.auth.signUp({
-      email: String(email).trim(),
-      password,
-      options: {
-        data: { username: clean, display_name: clean },
-        emailRedirectTo: globalThis.location?.href?.split('#')[0],
-      },
+    if (String(password || '').length < 8) throw new Error('Password must be at least 8 characters.');
+    const { data, error } = await this.client.functions.invoke('username-auth', {
+      body: { username: clean, password },
     });
     if (error) throw error;
-    if (data.session) await this._setUser(data.user);
-    else { this.message = 'Check your email to confirm your account, then log in.'; this._notify(); }
-    return data;
+    if (data?.error) throw new Error(data.error);
+    return this.signIn({ username: clean, password });
   }
 
-  async signIn({ email, password }) {
+  async signIn({ username, password }) {
+    const clean = String(username || '').trim().toLowerCase();
+    if (!/^[a-z0-9_]{3,20}$/.test(clean)) throw new Error('Enter a valid username.');
     const { data, error } = await this.client.auth.signInWithPassword({
-      email: String(email).trim(), password,
+      email: usernameToAuthEmail(clean), password,
     });
     if (error) throw error;
     await this._setUser(data.user);
