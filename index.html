@@ -1,6 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#f7dce8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bear-Friend">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/bear-friend.svg">
 <title>Bear-Friend</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -49,6 +56,11 @@
   <div class="chip" id="berrychip" title="Meadow berries (feed friends or animals)">🍓 <b id="berries">0</b></div>
   <div class="chip" id="zonechip">🏠 Bear Home</div>
 </div>
+<div id="app-actions" aria-label="App display options">
+  <button id="install-app" class="app-action" type="button" hidden><span aria-hidden="true">＋</span><span class="app-action-label">Install</span></button>
+  <button id="fullscreen-toggle" class="app-action" type="button" aria-label="Enter full screen" title="Enter full screen"><span aria-hidden="true">⛶</span><span class="app-action-label">Full screen</span></button>
+</div>
+<p id="app-status" role="status" aria-live="polite" hidden></p>
 <div id="tools">
   <button class="ib" data-p="emotes" title="Emotes (E)">🎭</button>
   <button class="ib" data-p="quests" title="Quests">📜<i id="qdot"></i></button>
@@ -72,6 +84,7 @@
       console.warn('Bear-Friend online services could not load. Single-player mode remains available.', error);
     }
     await import('./src/main.js');
+    await import('./src/pwa.js');
   })();
 </script>
 </body></html>
