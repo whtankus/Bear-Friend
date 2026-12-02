@@ -4,15 +4,20 @@ const SUPABASE_URL = 'https://cxnbpdhcahayjwbpbtaz.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_KLRRzvV7K3s9d3QXJMLd-w_g5dpsB86';
 const hex = (value) => Number.parseInt(String(value).replace('#', ''), 16);
 
+export function createOnlineClient() {
+  const createClient = globalThis.createBearFriendSupabaseClient;
+  if (typeof createClient !== 'function') throw new Error('Online services could not load. Check your internet connection and reload.');
+  return createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+  });
+}
+
 export class OnlineService {
-  constructor(game) {
+  constructor(game, client) {
     this.game = game;
-    const createClient = globalThis.createBearFriendSupabaseClient;
-    this.enabled = typeof createClient === 'function';
+    this.enabled = !!client;
     if (!this.enabled) { this.client = null; this.ready = Promise.resolve(); return; }
-    this.client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-    });
+    this.client = client;
     this.user = null;
     this.profile = null;
     this.friends = [];

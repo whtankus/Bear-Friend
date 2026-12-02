@@ -94,13 +94,7 @@ export class Menus {
     const online = this.online;
     if (!online?.enabled) return '<div class="row"><b>Online services unavailable</b><small>The game is still playable offline. Check your connection and reload to enable accounts and friends.</small></div>';
     if (!online.user) {
-      return '<div class="row"><b>Join the Bear-Friend community</b><small>Create an account to choose a username, find friends and visit their worlds.</small></div>'
-        + '<div class="row"><label>Email</label><input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com">'
-        + '<label>Password</label><input id="auth-password" type="password" autocomplete="current-password" placeholder="At least 8 characters">'
-        + '<label>Username (for new accounts)</label><input id="auth-username" type="text" maxlength="20" autocomplete="username" placeholder="your_bear_name">'
-        + '<div class="rt"><button class="pill" data-a="auth-signin">Log in</button><button class="pill" data-a="auth-signup">Create account</button></div></div>'
-        + '<small>Use a unique username with 3–20 lowercase letters, numbers or underscores. Email confirmation may be required.</small>'
-        + '<div id="online-msg" class="row">' + escapeHtml(online.message || '') + '</div>';
+      return '<div class="row"><b>Sign in required</b><small>Return to the welcome screen to log in before entering Bear-Friend.</small></div>';
     }
     const profile = online.profile || {};
     const incoming = online.incoming.length
