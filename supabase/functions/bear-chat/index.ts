@@ -132,11 +132,11 @@ Deno.serve(async (req: Request) => {
     const topic = 'bear-friend-world:' + roomId;
     const channel = admin.channel(topic, { config: { private: true } });
     try {
-      const { error } = await channel.httpSend('chat', {
+      const result = await channel.httpSend('chat', {
         ...saved,
         username: profile?.username || 'Bear',
       });
-      if (error) throw error;
+      if (!result.success) throw new Error(result.error || 'Could not deliver the chat message.');
     } finally {
       await admin.removeChannel(channel);
     }
