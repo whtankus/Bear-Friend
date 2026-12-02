@@ -3,12 +3,9 @@ import { QUESTS } from '../systems/QuestManager.js';
 import { BEAR_COLORS, applyBearColor } from '../characters/Bear.js';
 import { applySettings } from './Settings.js';
 
-// Mock directory used by the friend search (no server yet).
 const DIRECTORY = ['Mochi', 'Pip', 'Luna', 'Clover', 'Bubbles', 'Maple', 'Sunny', 'Biscuit', 'Honey Bear'];
-const TITLES = { quests: '📜 Daily quests', friends: '👥 Friends', settings: '⚙️ Settings' };
+const TITLES = { quests: '📜 Daily quests', journal: '📖 Journal', friends: '👥 Friends', settings: '⚙️ Settings & Wardrobe' };
 
-// The side sheet with the Daily quests, Friends and Settings panels.
-// Every name that reaches innerHTML goes through escapeHtml.
 export class Menus {
   constructor(game) {
     this.game = game;
@@ -23,6 +20,7 @@ export class Menus {
   }
 
   open(panel) {
+    if (!TITLES[panel]) return;
     this.current = panel;
     this.sheet.hidden = false;
     this.title.textContent = TITLES[panel];
@@ -36,6 +34,7 @@ export class Menus {
 
   render() {
     if (this.current === 'quests') this.body.innerHTML = this._quests();
+    else if (this.current === 'journal') this.body.innerHTML = this._journal();
     else if (this.current === 'friends') this.body.innerHTML = this._friends();
     else if (this.current === 'settings') this.body.innerHTML = this._settings();
   }
@@ -49,6 +48,16 @@ export class Menus {
         + '<div class="rs"><small>' + v + '/' + q.n + '</small>'
         + (done && !claimed ? '<button class="pill" data-a="claim" data-id="' + q.id + '">Claim</button>' : '') + '</div></div>';
     }).join('') + '<small>Quests reset every day.</small>';
+  }
+
+  _journal() {
+    const g = this.game, Q = g.save.data, profile = g.account?.profile || {};
+    const progress = Object.values(Q.p || {}).reduce((sum, value) => sum + Math.max(0, Number(value) || 0), 0);
+    return '<div class="row"><div class="rt"><b>🐻 Your little adventure</b><span>Lv ' + g.quests.level + '</span></div>'
+      + '<div class="bar"><i style="width:' + Math.min(100, (g.quests.level - 1) * 20) + '%"></i></div>'
+      + '<small>' + Q.cp + ' flower points · ' + progress + ' activities recorded</small></div>'
+      + '<div class="row"><b>🌼 Your garden</b><small>' + (Number(profile.garden_flower_count) || 0) + ' flowers · ' + (Number(profile.login_streak) || 0) + ' day streak · ' + (Number(profile.heart_count) || 0) + ' hearts</small></div>'
+      + '<div class="row"><b>🌷 Today\'s progress</b><small>Explore the meadow, collect blossoms, visit the garden and share emotes to grow your world.</small></div>';
   }
 
   _searchResults(query) {
@@ -67,7 +76,7 @@ export class Menus {
         + '<button class="pill g" data-a="dec" data-n="' + escapeHtml(n) + '">✕</button></span></div>').join('') : '')
       + '<b>Friends</b>'
       + (Q.fr.length ? Q.fr.map((n) => '<div class="row rt"><span>🐻 ' + escapeHtml(n) + '</span><small>' + (n === 'Mochi' ? '🟢 online' : '⚪ offline') + '</small></div>').join('') : '<div class="row">No friends yet</div>')
-      + '<small>Preview only: real friends and requests arrive with multiplayer.</small>';
+      + '<small>Preview directory. Use Play with friends for live multiplayer rooms.</small>';
   }
 
   _settings() {
@@ -75,7 +84,7 @@ export class Menus {
     const toggle = (k, l) => '<label class="row rt"><span>' + l + '</span><input type="checkbox" data-s="' + k + '" ' + (Q.set[k] ? 'checked' : '') + '></label>';
     const range = (k, l, a, b, st) => '<div class="row"><span>' + l + '</span><input type="range" data-s="' + k + '" min="' + a + '" max="' + b + '" step="' + st + '" value="' + Q.set[k] + '" style="width:100%"></div>';
     return '<div class="row"><span>Name</span><input type="text" data-name maxlength="12" value="' + escapeHtml(Q.name) + '"></div>'
-      + '<div class="row"><span>Bear colour</span><br>' + BEAR_COLORS.map((f, i) => '<span class="sw" data-a="fur" data-i="' + i + '" style="background:' + f[0] + '"></span>').join('') + '</div>'
+      + '<div class="row"><span>Bear colour</span><br>' + BEAR_COLORS.map((f, i) => '<span class="sw' + (Q.fur === i ? ' on' : '') + '" data-a="fur" data-i="' + i + '" style="background:' + f[0] + '"></span>').join('') + '</div>'
       + toggle('snd', 'Sound effects') + toggle('mus', 'Music') + range('vol', 'Volume', 0, 1, .05) + range('sens', 'Camera speed', .5, 2, .1)
       + toggle('cyc', 'Day and night cycle') + range('tod', 'Time of day', 0, 1, .01) + toggle('sh', 'Shadows') + toggle('hq', 'Sharp graphics');
   }
