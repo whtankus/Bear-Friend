@@ -43,6 +43,7 @@ export class CollectibleManager {
           m.visible = false;
           o.t = tm;
           g.spark.flash();
+          g.particles?.burst(o.x, m.position.y, o.z, 0xff9ec0, 10, 2.1, 5.5, .72);
           g.audio.notes([784, 988, 1319], .07, .05);
           g.hud.floatUp('🌸');
           g.quests.gain(1);
