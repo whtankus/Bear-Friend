@@ -92,6 +92,7 @@ export class Menus {
 
   _onlineFriends() {
     const online = this.online;
+    if (!online?.enabled) return '<div class="row"><b>Online services unavailable</b><small>The game is still playable offline. Check your connection and reload to enable accounts and friends.</small></div>';
     if (!online.user) {
       return '<div class="row"><b>Join the Bear-Friend community</b><small>Create an account to choose a username, find friends and visit their worlds.</small></div>'
         + '<div class="row"><label>Email</label><input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com">'
@@ -104,8 +105,8 @@ export class Menus {
     const profile = online.profile || {};
     const incoming = online.incoming.length
       ? '<b>Friend requests</b>' + online.incoming.map((r) => {
-        const p = online.searchResults.find((x) => x.id === r.sender_id);
-        return '<div class="row rt"><span>🐻 Player request</span><span><button class="pill" data-a="friend-accept" data-id="' + r.id + '">Accept</button> <button class="pill g" data-a="friend-decline" data-id="' + r.id + '">Decline</button></span></div>';
+        const p = online.requestProfiles?.find((x) => x.id === r.sender_id);
+        return '<div class="row rt"><span>🐻 <b>' + escapeHtml(p?.username || 'Player') + '</b></span><span><button class="pill" data-a="friend-accept" data-id="' + r.id + '">Accept</button> <button class="pill g" data-a="friend-decline" data-id="' + r.id + '">Decline</button></span></div>';
       }).join('')
       : '<small>No pending friend requests.</small>';
     const friends = online.friends.length
