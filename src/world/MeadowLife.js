@@ -1,17 +1,16 @@
 import * as THREE from 'three';
-import { MEADOW_RIVER_ANCHORS } from './MeadowLayout.js';
 
 // Ambient meadow life: a winding river, timber bridge, woodland animals and insects.
 export class MeadowLife {
   constructor(scene, terrain) {
-    this.scene = scene; this.terrain = terrain; this.objects = []; this.platforms = [];
-    this.animals = []; this.insects = []; this.seed = 0x1a2b3c4d; this.callSignal = null;
+    this.scene = scene; this.terrain = terrain; this.objects = [];
+    this.animals = []; this.insects = []; this.seed = 0x1a2b3c4d;
     this._river(); this._animals(); this._insects();
   }
   random() { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0; return this.seed / 4294967296; }
   add(object) { this.scene.add(object); this.objects.push(object); return object; }
   _river() {
-    const anchors = MEADOW_RIVER_ANCHORS;
+    const anchors = [[-88,-35],[-64,-27],[-42,-31],[-19,-21],[4,-24],[27,-14],[51,-18],[76,-7],[96,1]];
     const catmull = (p0,p1,p2,p3,t) => .5 * (2*p1 + (-p0+p2)*t + (2*p0-5*p1+4*p2-p3)*t*t + (-p0+3*p1-3*p2+p3)*t*t*t);
     const path = [];
     for (let i=0;i<anchors.length-1;i++) {
@@ -19,22 +18,40 @@ export class MeadowLife {
       for(let j=0;j<8;j++){const t=j/8;path.push([catmull(p0[0],p1[0],p2[0],p3[0],t),catmull(p0[1],p1[1],p2[1],p3[1],t)]);}
     }
     path.push(anchors[anchors.length-1]);
-    const vertices=[],indices=[],shoreVertices=[],shoreIndices=[];
+    const widthAt = (i) => 2.15+Math.sin(i*.19)*.22+Math.sin(i*.071)*.2;
+    this.riverPath = path; this.riverWidthAt = widthAt;
+    const vertices=[],uvs=[],indices=[],shoreVertices=[],shoreIndices=[];
+    let run = 0;
     for(let i=0;i<path.length;i++){
       const p=path[i],a=path[Math.max(0,i-1)],b=path[Math.min(path.length-1,i+1)];
       const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)||1,nx=-dz/len,nz=dx/len;
-      const width=2.65+Math.sin(i*.19)*.26+Math.sin(i*.071)*.22;
+      if(i>0) run += Math.hypot(p[0]-path[i-1][0],p[1]-path[i-1][1]);
+      const width=widthAt(i);
       const y=this.terrain.height(p[0],p[1])+.2;
       for(const side of [-1,1]) {
         const x=p[0]+nx*width*side,z=p[1]+nz*width*side;
-        vertices.push(x,y,z);
-        const sx=p[0]+nx*(width+1.35)*side,sz=p[1]+nz*(width+1.35)*side;
+        vertices.push(x,y,z); uvs.push(side<0?0:1, run/4);
+        const sx=p[0]+nx*(width+1.05)*side,sz=p[1]+nz*(width+1.05)*side;
         shoreVertices.push(sx,this.terrain.height(sx,sz)+.11,sz);
       }
       if(i<path.length-1){const q=i*2;indices.push(q,q+1,q+2,q+1,q+3,q+2);shoreIndices.push(q,q+2,q+1,q+1,q+2,q+3);}
     }
-    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(vertices),3));geo.setIndex(indices);geo.computeVertexNormals();
-    const river=this.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x72bad4,transparent:true,opacity:.9,roughness:.12,metalness:.08,side:THREE.DoubleSide})));
+    // Flowing water: a streaky texture whose offset slides along the river every frame.
+    let flowMap = null;
+    if (typeof document !== 'undefined') {
+      const c=document.createElement('canvas');c.width=64;c.height=128;
+      const x=c.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,64,128);
+      for(let i=0;i<46;i++){
+        const px=this.random()*64,py=this.random()*128,l=8+this.random()*22;
+        x.strokeStyle=i%3?'rgba(150,205,230,.55)':'rgba(255,255,255,.95)';x.lineWidth=1+this.random()*1.6;
+        x.beginPath();x.moveTo(px,py);x.quadraticCurveTo(px+(this.random()-.5)*5,py+l*.5,px+(this.random()-.5)*3,py+l);x.stroke();
+      }
+      flowMap=new THREE.CanvasTexture(c);flowMap.wrapS=flowMap.wrapT=THREE.RepeatWrapping;
+    }
+    this.flowTexture = flowMap;
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(vertices),3));
+    geo.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(uvs),2));geo.setIndex(indices);geo.computeVertexNormals();
+    const river=this.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x6fb9d6,map:flowMap,transparent:true,opacity:.9,roughness:.12,metalness:.08,side:THREE.DoubleSide})));
     river.name='meadow-river';river.receiveShadow=true;
     const bankGeo=new THREE.BufferGeometry();bankGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(shoreVertices),3));bankGeo.setIndex(shoreIndices);bankGeo.computeVertexNormals();
     const banks=this.add(new THREE.Mesh(bankGeo,new THREE.MeshStandardMaterial({color:0x8e9870,roughness:1,side:THREE.DoubleSide})));
@@ -49,85 +66,151 @@ export class MeadowLife {
       glint.userData={baseX:point[0],baseZ:point[1],phase:i*.7};
       this.add(glint);this.riverGlints.push(glint);
     }
-    const bridge = new THREE.Group();
-    bridge.name = 'river-wooden-bridge';
-    const wood = new THREE.MeshStandardMaterial({ color: 0x8b6041, roughness: .9 });
-    const edgeWood = new THREE.MeshStandardMaterial({ color: 0x62432f, roughness: .96 });
-    const stone = new THREE.MeshStandardMaterial({ color: 0x858b80, roughness: 1 });
-    const bridgeGround = this.terrain.height(2, -22);
-    bridge.position.set(2, bridgeGround + .72, -22);
-    // The long axis now crosses the river instead of running along its bank.
-    bridge.rotation.y = 1.48;
-
-    const addBridgePart = (geometry, material, x, y, z, rx = 0, ry = 0, rz = 0) => {
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.position.set(x, y, z);
-      mesh.rotation.set(rx, ry, rz);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      bridge.add(mesh);
-      return mesh;
-    };
-
-    // A gently crowned deck made from individual, visibly separated timber planks.
-    for (let i = 0; i < 15; i++) {
-      const x = -4.55 + i * .65;
-      const arch = .12 + (1 - Math.pow(x / 4.8, 2)) * .28;
-      const plank = addBridgePart(new THREE.BoxGeometry(.61, .2, 4.55),
-        i % 3 === 0 ? edgeWood : wood, x, arch, 0);
-      plank.name = 'bridge-deck-plank';
+    this.surfaces = []; this.colliders = [];
+    this._bridge(path, widthAt);
+    this._steppingStones(path, widthAt);
+    this._riverBanksDressing(path, widthAt);
+  }
+  // Nearest river index to a point, with the distance from that point to the water's edge.
+  riverQuery(x, z) {
+    const p = this.riverPath; let best = Infinity, bi = 0;
+    for (let i = 0; i < p.length - 1; i++) {
+      const ax = p[i][0], az = p[i][1], dx = p[i+1][0] - ax, dz = p[i+1][1] - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      const d = Math.hypot(x - (ax + dx * t), z - (az + dz * t));
+      if (d < best) { best = d; bi = t > .5 ? i + 1 : i; }
     }
-
-    // Deep cross-beams and diagonal braces make the bridge feel supported.
-    for (const x of [-3.5, -1.2, 1.2, 3.5]) {
-      addBridgePart(new THREE.BoxGeometry(.24, .34, 4.85), edgeWood, x, -.12, 0);
+    return { edge: best - this.riverWidthAt(bi), index: bi };
+  }
+  inRiver(x, z) { return this.riverQuery(x, z).edge < 0; }
+  _nearestRiverIndex(x, z) {
+    let best = Infinity, bi = 0;
+    this.riverPath.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - z); if (d < best) { best = d; bi = i; } });
+    return bi;
+  }
+  _dirAt(path, i) {
+    const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)];
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
+    return { dx: dx / len, dz: dz / len };
+  }
+  // A real, walkable arched timber bridge: planks follow an arch profile, the player's
+  // ground height follows it through terrain.platforms, and the rails are solid.
+  _bridge(path, widthAt) {
+    const idx = this._nearestRiverIndex(3, -23), c = path[idx], d = this._dirAt(path, idx);
+    const nx = -d.dz, nz = d.dx;                                // bridge axis crosses the river
+    const half = widthAt(idx) + 3.6, base = this.terrain.height(c[0], c[1]) + .2, hw = 1.5;
+    const top = (s) => base + .45 + .95 * (1 - (s / half) * (s / half));
+    this.bridgeInfo = { x: c[0], z: c[1], nx, nz, dx: d.dx, dz: d.dz, half, base, top };
+    this.surfaces.push({ kind: 'wood', fn: (x, z) => {
+      const rx = x - c[0], rz = z - c[1], s = rx * nx + rz * nz, l = rx * d.dx + rz * d.dz;
+      if (Math.abs(s) > half || Math.abs(l) > hw + .25) return null;
+      return top(s);
+    } });
+    const bridge = new THREE.Group(); bridge.name = 'river-wooden-bridge';
+    bridge.position.set(c[0], 0, c[1]); bridge.rotation.y = Math.atan2(nx, nz);
+    const woods = [0x9b704d, 0xa77c56, 0x8d6644].map(color => new THREE.MeshStandardMaterial({ color, roughness: .94 }));
+    const dark = new THREE.MeshStandardMaterial({ color: 0x6e4e36, roughness: 1 });
+    const plankGeo = new THREE.BoxGeometry(hw * 2, .3, .5), beamGeo = new THREE.BoxGeometry(.24, .26, .7);
+    const postGeo = new THREE.BoxGeometry(.13, .95, .13), railGeo = new THREE.BoxGeometry(.11, .11, .8);
+    const pierGeo = new THREE.CylinderGeometry(.17, .2, 1, 8);
+    const put = (geo, mat, x, y, z, rx = 0, cast = true) => {
+      const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx;
+      m.castShadow = cast; m.receiveShadow = true; bridge.add(m); return m;
+    };
+    const slope = (s) => Math.atan(-1.9 * s / (half * half));
+    const steps = Math.ceil(half * 2 / .55);
+    for (let i = 0; i < steps; i++) {
+      const s = -half + (i + .5) * (half * 2 / steps), t = top(s);
+      put(plankGeo, woods[i % 3], 0, t - .15, s, -slope(s));
+      for (const side of [-1, 1]) put(beamGeo, dark, side * 1.15, t - .38, s, -slope(s), false);
+    }
+    for (let s = -half + .5; s <= half - .45; s += .95) {
+      for (const side of [-1, 1]) {
+        put(postGeo, woods[1], side * (hw + .02), top(s) + .47, s);
+        this.colliders.push({ x: c[0] + d.dx * side * (hw + .02) + nx * s, z: c[1] + d.dz * side * (hw + .02) + nz * s, r: .1 });
+      }
     }
     for (const side of [-1, 1]) {
-      for (const x of [-4.15, -2.75, -1.35, .05, 1.45, 2.85, 4.15]) {
-        const arch = .12 + (1 - Math.pow(x / 4.8, 2)) * .28;
-        const post = addBridgePart(new THREE.BoxGeometry(.19, 1.18, .19),
-          edgeWood, x, arch + .62, side * 2.02);
-        post.name = 'bridge-railing-post';
-        addBridgePart(new THREE.BoxGeometry(.25, .12, .25), wood, x, arch + 1.25, side * 2.02);
-      }
-      // Two continuous rails on each side, with a darker lower guard rail.
-      addBridgePart(new THREE.BoxGeometry(9.35, .17, .2), wood, 0, 1.54, side * 2.02);
-      addBridgePart(new THREE.BoxGeometry(9.1, .12, .16), edgeWood, 0, .72, side * 2.02);
-    }
-
-    // Stone abutments and end aprons anchor the bridge into both river banks.
-    for (const x of [-4.55, 4.55]) {
-      addBridgePart(new THREE.BoxGeometry(.82, 1.25, 5.15), stone, x, -.55, 0);
-      addBridgePart(new THREE.BoxGeometry(1.15, .22, 4.9), edgeWood, x, .12, 0);
-    }
-    const lanternMaterial = new THREE.MeshBasicMaterial({ color: 0xffd99b });
-    for (const x of [-4.15, 4.15]) {
-      for (const side of [-1, 1]) {
-        const lantern = addBridgePart(new THREE.BoxGeometry(.16, .2, .16), lanternMaterial, x, 1.48, side * 2.02);
-        lantern.name = 'bridge-warm-lantern';
+      for (let s = -half + .5; s < half - .9; s += .95) {
+        const mid = s + .475, len = Math.hypot(.95, top(s + .95) - top(s));
+        const rail = put(railGeo, woods[2], side * (hw + .02), (top(s) + top(s + .95)) / 2 + .93, mid, -Math.atan2(top(s + .95) - top(s), .95), false);
+        rail.scale.z = len / .8;
+        // solid rail between posts so the bear cannot slip through at an angle
+        this.colliders.push({ x: c[0] + d.dx * side * (hw + .02) + nx * mid, z: c[1] + d.dz * side * (hw + .02) + nz * mid, r: .1 });
       }
     }
-    bridge.traverse((part) => { if (part.isMesh) part.receiveShadow = true; });
+    for (const s of [-half * .5, 0, half * .5]) for (const side of [-1, 1]) {
+      const bottom = base - .9, topY = top(s) - .45, h = topY - bottom;
+      const pier = put(pierGeo, dark, side * 1.15, bottom + h / 2, s); pier.scale.y = h;
+    }
     this.add(bridge);
-    const cos = Math.cos(bridge.rotation.y), sin = Math.sin(bridge.rotation.y);
-    const bridgeX = bridge.position.x, bridgeZ = bridge.position.z, deckBaseY = bridge.position.y;
-    this.platforms.push({
-      contains: (x, z) => {
-        const localX = cos * (x - bridgeX) - sin * (z - bridgeZ);
-        const localZ = sin * (x - bridgeX) + cos * (z - bridgeZ);
-        return Math.abs(localX) <= 4.78 && Math.abs(localZ) <= 2.25;
-      },
-      heightAt: (x, z) => {
-        const localX = cos * (x - bridgeX) - sin * (z - bridgeZ);
-        return deckBaseY + .22 + .28 * (1 - Math.pow(localX / 4.8, 2));
-      },
+    this.bridge = bridge;
+    // warm lanterns on the end posts, brightened at night by WorldExtras
+    this.lanternMaterial = new THREE.MeshStandardMaterial({ color: 0xffe4a8, emissive: 0xffb84d, emissiveIntensity: .35 });
+    for (const end of [-1, 1]) for (const side of [-1, 1]) {
+      const s = end * (half - .55), lamp = new THREE.Mesh(new THREE.SphereGeometry(.14, 8, 6), this.lanternMaterial);
+      lamp.position.set(side * (hw + .02), top(s) + 1.05, s); bridge.add(lamp);
+    }
+  }
+  _steppingStones(path, widthAt) {
+    const idx = this._nearestRiverIndex(-46, -30), c = path[idx], d = this._dirAt(path, idx);
+    const nx = -d.dz, nz = d.dx, w = widthAt(idx), base = this.terrain.height(c[0], c[1]) + .2;
+    const geo = new THREE.CylinderGeometry(1, 1.12, .5, 10);
+    const mat = new THREE.MeshStandardMaterial({ color: 0x9c9a8c, roughness: 1, flatShading: true });
+    const n = 6, span = (w + 1.4) * 2;
+    this.stones = [];
+    for (let i = 0; i < n; i++) {
+      const s = -span / 2 + i * span / (n - 1), jitter = Math.sin(i * 2.3) * .55;
+      const x = c[0] + nx * s + d.dx * jitter, z = c[1] + nz * s + d.dz * jitter, r = .62 + (i % 2) * .12, y = base + .26;
+      const m = new THREE.Mesh(geo, mat); m.scale.set(r, 1, r); m.position.set(x, y - .02, z); m.castShadow = m.receiveShadow = true;
+      this.add(m); this.stones.push({ x, z, r });
+      this.surfaces.push({ kind: 'stone', fn: (px, pz) => (Math.hypot(px - x, pz - z) < r + .1 ? y + .25 : null) });
+    }
+  }
+  _riverBanksDressing(path, widthAt) {
+    // reeds with cattail heads, bank rocks and floating lily pads along the river
+    const reedCount = 170, dummy = new THREE.Object3D(), color = new THREE.Color();
+    const stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(.018, .03, 1.2, 5), new THREE.MeshStandardMaterial({ color: 0x6f9b57, roughness: 1 }), reedCount);
+    const heads = new THREE.InstancedMesh(new THREE.CylinderGeometry(.055, .055, .3, 7), new THREE.MeshStandardMaterial({ color: 0x6b4a33, roughness: 1 }), reedCount);
+    const rocks = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true }), 64);
+    const pads = new THREE.InstancedMesh(new THREE.CircleGeometry(.5, 10), new THREE.MeshStandardMaterial({ color: 0x78a96b, roughness: .9, side: THREE.DoubleSide }), 22);
+    const bridgeIdx = this._nearestRiverIndex(this.bridgeInfo.x, this.bridgeInfo.z);
+    let r = 0, k = 0, p = 0;
+    for (let i = 1; i < path.length - 1 && r < reedCount; i++) {
+      if (Math.abs(i - bridgeIdx) < 3) continue;
+      const dir = this._dirAt(path, i), nx = -dir.dz, nz = dir.dx, w = widthAt(i);
+      for (const side of [-1, 1]) {
+        if (this.random() < .45) continue;
+        for (let j = 0; j < 3 && r < reedCount; j++) {
+          const off = w + .25 + this.random() * 1.1, along = (this.random() - .5) * 1.8;
+          const x = path[i][0] + nx * off * side + dir.dx * along, z = path[i][1] + nz * off * side + dir.dz * along;
+          const g = this.terrain.height(x, z), sc = .75 + this.random() * .7, tilt = (this.random() - .5) * .22;
+          dummy.position.set(x, g + .6 * sc, z); dummy.rotation.set(tilt, 0, tilt); dummy.scale.set(1, sc, 1); dummy.updateMatrix(); stems.setMatrixAt(r, dummy.matrix);
+          dummy.position.set(x + tilt * .6 * sc, g + 1.22 * sc, z - tilt * .6 * sc); dummy.updateMatrix(); heads.setMatrixAt(r, dummy.matrix);
+          r++;
+        }
+        if (k < 64 && this.random() < .5) {
+          const off = w + .1 + this.random() * .7, x = path[i][0] + nx * off * side, z = path[i][1] + nz * off * side;
+          const sc = .22 + this.random() * .38;
+          dummy.position.set(x, this.terrain.height(x, z) + sc * .25, z); dummy.rotation.set(this.random(), this.random() * 6, 0); dummy.scale.set(sc * 1.3, sc * .8, sc); dummy.updateMatrix();
+          rocks.setMatrixAt(k, dummy.matrix); rocks.setColorAt(k, color.setHSL(.1, .07 + this.random() * .06, .4 + this.random() * .15)); k++;
+        }
+      }
+      if (p < 22 && i % 3 === 0 && this.random() < .8) {
+        const lat = (this.random() - .5) * w * 1.2, x = path[i][0] + nx * lat, z = path[i][1] + nz * lat;
+        dummy.position.set(x, this.terrain.height(x, z) + .235, z); dummy.rotation.set(-Math.PI / 2, 0, this.random() * 6);
+        const sc = .7 + this.random() * .6; dummy.scale.set(sc, sc, 1); dummy.updateMatrix(); pads.setMatrixAt(p++, dummy.matrix);
+      }
+    }
+    dummy.position.set(0, -50, 0); dummy.scale.setScalar(0); dummy.updateMatrix();
+    for (let i = r; i < reedCount; i++) { stems.setMatrixAt(i, dummy.matrix); heads.setMatrixAt(i, dummy.matrix); }
+    for (let i = k; i < 64; i++) { rocks.setMatrixAt(i, dummy.matrix); rocks.setColorAt(i, color.setHex(0x888888)); }
+    for (let i = p; i < 22; i++) pads.setMatrixAt(i, dummy.matrix);
+    [[stems, 'river-reed-stems'], [heads, 'river-cattail-heads'], [rocks, 'river-bank-rocks'], [pads, 'river-lily-pads']].forEach(([m, name]) => {
+      m.name = name; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      m.castShadow = name === 'river-bank-rocks'; this.add(m);
     });
   }
-  // Wildlife hears the player's musical call and briefly turns toward its source.
-  call(x, z) {
-    this.callSignal = { x, z, ttl: 3.4 };
-  }
-
   _animal(kind,x,z,color,variant=0) {
     const root=new THREE.Group();root.name='meadow-npc-'+kind;
     const fur=new THREE.MeshStandardMaterial({color,roughness:.94});
@@ -221,7 +304,7 @@ export class MeadowLife {
     }
     root.position.set(x,this.terrain.height(x,z),z);this.add(root);
     root.userData={kind,variant,baseX:x,baseZ:z,phase:this.random()*Math.PI*2,head,bodyRig,tail,legs,wings,ears,eyes,
-      speed:0,roamRadius:kind==='deer'?5.5:kind==='fox'?4.2:2.6,seed:this.random()*100};
+      speed:0,roamRadius:kind==='deer'?5.5:kind==='fox'?4.2:2.6,seed:this.random()*100,friendlyT:0,hopT:0};
     this.animals.push(root);
     return root;
   }
@@ -241,28 +324,32 @@ export class MeadowLife {
       group.userData={x,z,phase:this.random()*Math.PI*2,left,right};this.add(group);this.insects.push(group);
     }
   }
-  update(dt,time,ix,iz,mode) {
-    const visible=mode==='garden';this.objects.forEach(object=>object.visible=visible);if(!visible)return;
-    if (this.callSignal) { this.callSignal.ttl -= dt; if (this.callSignal.ttl <= 0) this.callSignal = null; }
-    this.riverGlints.forEach((glint)=>{const p=glint.userData.phase;glint.position.x=glint.userData.baseX+Math.sin(time*.35+p)*.16;glint.material.opacity=.12+.2*(.5+.5*Math.sin(time*1.4+p));});
+  befriend(animal) {
+    if (!animal || !animal.userData) return;
+    animal.userData.friendlyT = 30;
+    animal.userData.hopT = .65;
+    animal.userData.speed = 0;
+  }
+  update(dt,time,ix,iz,mode,sprinting=false) {
+    const visible=mode==='garden';this.objects.forEach(object=>object.visible=visible);if(!visible)return;if(this.flowTexture){this.flowTexture.offset.y-=dt*.32;}this.riverGlints.forEach((glint)=>{const p=glint.userData.phase;glint.position.x=glint.userData.baseX+Math.sin(time*.35+p)*.16;glint.material.opacity=.12+.2*(.5+.5*Math.sin(time*1.4+p));});
     this.animals.forEach(group=>{
       const u=group.userData,p=u.phase,kind=u.kind;
+      u.friendlyT=Math.max(0,u.friendlyT-dt);
+      u.hopT=Math.max(0,u.hopT-dt);
       const dx=ix-group.position.x,dz=iz-group.position.z,playerDistance=Math.hypot(dx,dz);
-      const startled=playerDistance<(kind==='duck'?2.8:4.2);
+      const startleDist=sprinting?(kind==='duck'?3.2:4.8):(kind==='duck'?2.2:2.6);
+      const startled=u.friendlyT<=0&&playerDistance<startleDist;
+      const curious=!startled&&playerDistance<5.5;
       const fleeAngle=Math.atan2(-dx,-dz);
-      const signal=this.callSignal;
-      const callDx=signal?signal.x-group.position.x:0, callDz=signal?signal.z-group.position.z:0;
-      const callDistance=signal?Math.hypot(callDx,callDz):Infinity;
-      const responding=!startled&&!!signal&&callDistance<24;
-      const callAngle=responding?Math.atan2(callDx,callDz):0;
+      const lookAngle=Math.atan2(dx,dz);
       const wanderAngle=u.seed+Math.sin(time*.13+p)*.9+Math.cos(time*.071+p)*.55;
-      const desiredAngle=startled?fleeAngle:responding?callAngle:wanderAngle;
-      const targetSpeed=startled?(kind==='deer'?4.2:kind==='fox'?3.4:1.7):(responding?(kind==='duck'?.48:1.05):(kind==='duck'?.22:.55+Math.sin(time*.3+p)*.16));
+      const desiredAngle=startled?fleeAngle:(curious?lookAngle:wanderAngle);
+      const targetSpeed=startled?(kind==='deer'?4.2:kind==='fox'?3.4:1.7):(curious?.08:(kind==='duck'?.22:.55+Math.sin(time*.3+p)*.16));
       const turn= Math.atan2(Math.sin(desiredAngle-group.rotation.y),Math.cos(desiredAngle-group.rotation.y));
-      group.rotation.y+=turn*Math.min(1,dt*(startled?5:1.4));
-      u.speed+=(targetSpeed-u.speed)*(1-Math.exp(-dt*(startled?5:2)));
+      group.rotation.y+=turn*Math.min(1,dt*(startled?5:curious?3:1.4));
+      u.speed+=(targetSpeed-u.speed)*(1-Math.exp(-dt*(startled?5:2.5)));
       const roam=Math.hypot(group.position.x-u.baseX,group.position.z-u.baseZ);
-      if(!startled&&!responding&&roam>u.roamRadius){u.seed=Math.atan2(u.baseX-group.position.x,u.baseZ-group.position.z);}
+      if(!startled&&roam>u.roamRadius){u.seed=Math.atan2(u.baseX-group.position.x,u.baseZ-group.position.z);}
       const stride=u.speed*dt;
       group.position.x+=Math.sin(group.rotation.y)*stride;
       group.position.z+=Math.cos(group.rotation.y)*stride;
@@ -271,7 +358,8 @@ export class MeadowLife {
       const ground=this.terrain.height(group.position.x,group.position.z);
       const gait=Math.sin(time*(kind==='duck'?5: u.speed>1.2?9:3)+p);
       const walking=u.speed>.65;
-      group.position.y=ground+(kind==='duck'?.045+Math.sin(time*2.3+p)*.045:Math.abs(gait)*.035*(walking?1:.3));
+      const happyHop=u.hopT>0?Math.sin((1-u.hopT/.65)*Math.PI)*.42:0;
+      group.position.y=ground+happyHop+(kind==='duck'?.045+Math.sin(time*2.3+p)*.045:Math.abs(gait)*.035*(walking?1:.3));
       u.bodyRig.rotation.z=walking?Math.sin(time*(startled?8:4)+p)*.035:Math.sin(time*.7+p)*.018;
       u.bodyRig.rotation.x=walking?Math.sin(time*(startled?9:4.5)+p)*.045:Math.sin(time*.8+p)*.025;
       u.bodyRig.scale.y=1+Math.sin(time*2.1+p)*.012;
@@ -279,7 +367,7 @@ export class MeadowLife {
       u.eyes.forEach(eye=>{eye.scale.y=(kind==='duck'?.035:kind==='deer'?.055:.05)*(1-.88*blink);});
       if(u.head){
         const grazing=!startled&&kind!=='duck'&&Math.sin(time*.22+p)>.76;
-        const alert=startled?-.12:responding?-.2:0;
+        const alert=startled?-.12:0;
         const nod=kind==='duck'?Math.sin(time*2.1+p)*.055:Math.sin(time*1.1+p)*.035;
         u.head.rotation.x+=( (grazing?.42:alert+nod)-u.head.rotation.x )*Math.min(1,dt*2.2);
         u.head.rotation.z=Math.sin(time*.8+p)*.025;

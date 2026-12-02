@@ -39,17 +39,9 @@ export class LivingRoom {
         }
       }, 7, 5.5), roughness: .9 }), 0, 0, 0, 0);
     floor.rotation.x = -Math.PI / 2;
-    // Back wall is built around a real picture window so the forest view is visible from inside.
-    plane(8,7.55,wallM(4),-10,3.775,-11,0); plane(8,7.55,wallM(4),10,3.775,-11,0);
-    plane(28,.15,wallM(14),0,7.475,-11,0); plane(28,2,wallM(14),0,1,-11,0);
+    plane(28, 9, wallM(14), 0, 4.5, -11, 0);
     // Garden-facing doorway, with the wooden door swung open on its hinge.
-    // Front wall is split around two windows that match the exterior facade.
-    [[-12.25,3.5],[-4.01,4.58],[4.01,4.58],[12.25,3.5]].forEach(([x,w]) =>
-      plane(w,7.55,wallM(Math.max(1,w/2)),x,3.775,11,Math.PI));
-    for(const x of [-8.4,8.4]){
-      plane(4.2,2.8,wallM(2.1),x,1.4,11,Math.PI);
-      plane(4.2,1.65,wallM(2.1),x,6.725,11,Math.PI);
-    }
+    plane(12.2, 9, wallM(6), -7.9, 4.5, 11, Math.PI); plane(12.2, 9, wallM(6), 7.9, 4.5, 11, Math.PI);
     box(3.6, .35, .35, 0xf1d4ad, 0, 7.15, 10.82);
     box(.28, 5.4, .42, 0xd2a477, -1.72, 2.7, 10.72); box(.28, 5.4, .42, 0xd2a477, 1.72, 2.7, 10.72);
     const exitDoor = new T.Group(); exitDoor.position.set(-1.55, 0, 10.78); exitDoor.rotation.y = -.92; RM.add(exitDoor);
@@ -57,32 +49,18 @@ export class LivingRoom {
     for (let i = 0; i < 4; i++) { const plank = new T.Mesh(new T.BoxGeometry(.035, 4.85, .025), mat(0xb7835b)); plank.position.set(.35 + i * .78, 2.65, .13); exitDoor.add(plank); }
     const knob = new T.Mesh(new T.SphereGeometry(.11, 10, 8), mat(0xe7c477)); knob.position.set(2.72, 2.55, .18); exitDoor.add(knob);
     box(4.2, .12, 1.4, 0xd6b38b, 0, .08, 11.6);
-    plane(22, 7.55, wallM(11), -14, 3.775, 0, Math.PI / 2); plane(22, 7.55, wallM(11), 14, 3.775, 0, -Math.PI / 2);
+    plane(22, 9, wallM(11), -14, 4.5, 0, Math.PI / 2); plane(22, 9, wallM(11), 14, 4.5, 0, -Math.PI / 2);
     box(28, .5, .25, 0xffffff, 0, .25, -10.9); box(28, .5, .25, 0xffffff, 0, .25, 10.9);
     box(.25, .5, 22, 0xffffff, -13.9, .25, 0); box(.25, .5, 22, 0xffffff, 13.9, .25, 0);
 
-    // Wide forest-facing window: layered sky, hills, trees and flower meadow outside.
-    const viewTexture = tex(512,256,(c)=>{
-      c.fillStyle='#bfe4ef';c.fillRect(0,0,512,256);
-      c.fillStyle='#fff0c7';c.fillRect(0,0,512,70);
-      c.fillStyle='#9fc9a0';c.beginPath();c.moveTo(0,142);c.lineTo(80,92);c.lineTo(160,132);c.lineTo(250,82);c.lineTo(350,135);c.lineTo(430,88);c.lineTo(512,130);c.lineTo(512,256);c.lineTo(0,256);c.fill();
-      c.fillStyle='#6f9c72';c.fillRect(0,172,512,84);
-      for(let i=0;i<17;i++){
-        const x=i*32+8,h=34+(i%5)*9;
-        c.fillStyle='#79563f';c.fillRect(x+10,150-h*.35,8,h);
-        c.fillStyle=i%2?'#527e5b':'#638e62';c.beginPath();c.arc(x+14,142-h*.45,17+(i%3)*3,0,Math.PI*2);c.fill();
-      }
-      const colors=['#ff9fc2','#d8c5f5','#ffdf83','#b8e5ef'];
-      for(let i=0;i<85;i++){const x=(i*67)%512,y=205+(i%7)*6;c.fillStyle=colors[i%4];c.beginPath();c.arc(x,y,2.5+(i%3),0,Math.PI*2);c.fill();}
-    },1,1);
-    const forestView = plane(11.6,5.8,new T.MeshBasicMaterial({map:viewTexture}),0,4.65,-10.94,0);
-    forestView.name = 'forest-picture-window-view';
-    plane(11.35,5.55,new T.MeshBasicMaterial({color:0xdff6ff,transparent:true,opacity:.08,side:T.DoubleSide}),0,4.65,-10.88,0);
-    box(11.9,.22,.22,0xf4e5ce,0,7.55,-10.72);box(11.9,.22,.22,0xf4e5ce,0,1.75,-10.72);
-    box(.22,5.95,.22,0xf4e5ce,-5.95,4.65,-10.72);box(.22,5.95,.22,0xf4e5ce,5.95,4.65,-10.72);
-    box(.16,5.55,.18,0xf4e5ce,0,4.65,-10.7);box(11.5,.16,.18,0xf4e5ce,0,4.65,-10.7);
-    box(7,.3,.6,0xf3d3df,0,1.55,-10.65);
-    box(1.0,5.8,.3,0xf6b8cf,-6.6,4.4,-10.7);box(1.0,5.8,.3,0xf6b8cf,6.6,4.4,-10.7);
+    // Window with a sunny view and pink curtains.
+    box(6.4, 5.4, .2, 0xffffff, 0, 4.2, -10.9);
+    plane(5.6, 4.6, new T.MeshBasicMaterial({ map: tex(64, 64, (c) => {
+      const g = c.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, '#fff0c4'); g.addColorStop(1, '#ffd3a6');
+      c.fillStyle = g; c.fillRect(0, 0, 64, 64); c.fillStyle = '#ffe27a'; c.beginPath(); c.arc(40, 24, 10, 0, 7); c.fill();
+    }, 1, 1) }), 0, 4.2, -10.78, 0);
+    box(.15, 4.6, .1, 0xffffff, 0, 4.2, -10.72); box(5.6, .15, .1, 0xffffff, 0, 4.2, -10.72); box(7, .3, .6, 0xf3d3df, 0, 1.55, -10.65);
+    box(1.2, 5.8, .3, 0xf6b8cf, -3.9, 4.4, -10.7); box(1.2, 5.8, .3, 0xf6b8cf, 3.9, 4.4, -10.7);
 
     const face = (c, bg, fur, ol, muz) => {
       c.fillStyle = bg; c.fillRect(0, 0, 128, 104);
@@ -92,17 +70,10 @@ export class LivingRoom {
       ci(35, 66, 7, 'rgba(240,163,180,.8)'); ci(93, 66, 7, 'rgba(240,163,180,.8)');
       c.strokeStyle = '#4a3027'; c.lineWidth = 2.5; c.beginPath(); c.arc(64, 70, 7, .15 * Math.PI, .85 * Math.PI); c.stroke();
     };
-    // Matching front windows also show the meadow rather than blank wall panels.
-    for(const x of [-8.4,8.4]){
-      plane(3.75,2.65,new T.MeshBasicMaterial({map:viewTexture}),x,4.35,10.94,Math.PI);
-      box(.12,2.65,.12,0xf4e5ce,x-1.85,4.35,10.7);
-      box(.12,2.65,.12,0xf4e5ce,x+1.85,4.35,10.7);
-      box(3.75,.12,.12,0xf4e5ce,x,4.35,10.7);
-      box(.12,2.65,.12,0xf4e5ce,x,4.35,10.7);
-      box(3.75,.12,.12,0xf4e5ce,x,5.72,10.7);
-      box(3.75,.12,.12,0xf4e5ce,x,2.98,10.7);
-    }
-    // The previous character portraits are replaced by the real forest view.
+    [[-8.5, '#fbe9d9', '#a1704a', '#7e5236', '#dcb78f'], [8.5, '#e4f1fa', '#fffaf2', '#dcc9b4', '#f3e3d0']].forEach((f) => {
+      box(3, 2.5, .15, 0xd9b48f, f[0], 5.2, -10.88);
+      plane(2.6, 2.1, new T.MeshBasicMaterial({ map: tex(128, 104, (c) => face(c, f[1], f[2], f[3], f[4]), 1, 1) }), f[0], 5.2, -10.79, 0);
+    });
 
     // Rug, lamp, plant, cushions and cocoa mug.
     const rug = new T.Mesh(new T.CircleGeometry(1, 48), mat(0xefb4c8));
@@ -111,8 +82,24 @@ export class LivingRoom {
     rr.rotation.x = -Math.PI / 2; rr.scale.set(7.5, 5.5, 1); rr.position.y = .03; RM.add(rr);
     box(.1, 4.2, .1, 0xc9a27a, 11.5, 2.1, -8); box(1, .12, 1, 0xc9a27a, 11.5, .06, -8);
     const shade = new T.Mesh(new T.CylinderGeometry(.55, .95, 1.1, 20, 1, true),
-      new T.MeshStandardMaterial({ color: 0xffeec4, emissive: 0xffe3a8, emissiveIntensity: .3, side: T.DoubleSide }));
+      new T.MeshStandardMaterial({ color: 0xffeec4, emissive: 0xffe3a8, emissiveIntensity: .38, side: T.DoubleSide }));
     shade.position.set(11.5, 4.6, -8); shade.castShadow = true; RM.add(shade);
+    const lampLight = new T.PointLight(0xffdfb0, .75, 18);
+    lampLight.position.set(11.5, 4.3, -8); RM.add(lampLight);
+
+    // Cozy wooden bookshelf along the left wall.
+    box(1.1, 3.8, 3.2, 0xc99c72, -13.3, 1.9, 1);
+    for (const sy of [1.1, 2.1, 3.1]) box(1.16, .12, 3.1, 0xb3845a, -13.28, sy, 1);
+    const bookCols = [0xff9ec0, 0x8fd3ff, 0xffe08a, 0xb8e0a8, 0xc9a6ff];
+    for (let i = 0; i < 10; i++) {
+      const row = i < 5 ? 2.55 : 1.55, z = .1 + (i % 5) * .45;
+      box(.45, .68 + (i % 2) * .12, .22, bookCols[i % bookCols.length], -13.12, row, z);
+    }
+    const miniPot = new T.Mesh(new T.CylinderGeometry(.24, .18, .38, 10), mat(0xe9a58c));
+    miniPot.position.set(-13.2, 4.0, 1); RM.add(miniPot);
+    const miniLeaf = new T.Mesh(sph, mat(0x74bd7c));
+    miniLeaf.scale.set(.26, .28, .26); miniLeaf.position.set(-13.2, 4.32, 1); RM.add(miniLeaf);
+
     const pot = new T.Mesh(new T.CylinderGeometry(.6, .45, .9, 14), mat(0xe9a58c));
     pot.position.set(-11.5, .45, -8); pot.castShadow = true; RM.add(pot);
     [[-.25, 0x6fbf7f, -.35], [.25, 0x7fcf8f, .35], [0, 0x5fb272, 0]].forEach((l) => {
@@ -135,26 +122,10 @@ export class LivingRoom {
       RM.add(m);
       return m;
     });
-    // Solid furniture footprints. The bear radius is added by PlayerPhysics.
-    COL.push(
-      { x: -11.5, z: -8, r: .58 },
-      { x: 11.5, z: -8, r: .42 },
-      { x: -4, z: 6, r: .28 },
-      // Sofa base and cushions.
-      { minX: 4.7, maxX: 7.3, minZ: 4.35, maxZ: 5.65 },
-      // Room side and back walls.
-      { minX: -14, maxX: -13.72, minZ: -11, maxZ: 11 },
-      { minX: 13.72, maxX: 14, minZ: -11, maxZ: 11 },
-      { minX: -14, maxX: 14, minZ: -11.15, maxZ: -10.85 },
-      // Front wall segments preserve the central garden doorway.
-      { minX: -14, maxX: -10.5, minZ: 10.85, maxZ: 11.15 },
-      { minX: -6.3, maxX: -1.72, minZ: 10.85, maxZ: 11.15 },
-      { minX: 1.72, maxX: 6.3, minZ: 10.85, maxZ: 11.15 },
-      { minX: 10.5, maxX: 14, minZ: 10.85, maxZ: 11.15 },
-      // Window sections are solid at bear height; the visible glass remains decorative.
-      { minX: -10.5, maxX: -6.3, minZ: 10.85, maxZ: 11.15 },
-      { minX: 6.3, maxX: 10.5, minZ: 10.85, maxZ: 11.15 }
-    );
+    COL.push({ x: -11.5, z: -8, r: .8 }, { x: 11.5, z: -8, r: .7 }, { x: -4, z: 6, r: .35 }, { x: -13.1, z: 1, r: .95 });
+    this.cocoaPos = { x: -4, z: 6 };
+    this.cushionSeat = { x: 6, z: 4.9, face: Math.PI };
+    this.windowPos = { x: 0, z: -10 };
 
     // Pastel fairy lights.
     const bm = [0xffd36b, 0xff9ec0, 0xc9a6ff, 0x8fd3ff].map((c) => new T.MeshBasicMaterial({ color: c })), bgm = new T.SphereGeometry(.17, 10, 8);
@@ -170,21 +141,6 @@ export class LivingRoom {
       RM.add(new T.Line(g, new T.LineBasicMaterial({ color: 0xc9a27a })));
     }
     garland(-13.6, -10.8, 13.6, -10.8, 8.4); garland(-13.8, -10.4, -13.8, 10.4, 8.4); garland(13.8, -10.4, 13.8, 10.4, 8.4);
-
-    // Continuous matched gable roof with a clean ridge and equal eaves.
-    const roofMaterial = new T.MeshStandardMaterial({color:0x795563,roughness:.96,side:T.DoubleSide});
-    const roofPanel = (negative) => {
-      const z = negative ? -11.7 : 11.7;
-      const v = negative ? [-14.6,7.55,z,14.6,7.55,z,14.6,12.05,0,-14.6,12.05,0]
-        : [-14.6,12.05,0,14.6,12.05,0,14.6,7.55,z,-14.6,7.55,z];
-      const geo = new T.BufferGeometry();
-      geo.setAttribute('position',new T.BufferAttribute(new Float32Array(v),3));geo.setIndex([0,2,1,0,3,2]);geo.computeVertexNormals();
-      const panel = new T.Mesh(geo,roofMaterial);
-      panel.castShadow=panel.receiveShadow=true;RM.add(panel);
-      box(29.5,.32,.38,0xb78379,0,7.55,z);
-    };
-    roofPanel(true);roofPanel(false);
-    box(29.8,.58,.72,0x754b59,0,12.02,0);
   }
 
   animate(tm) {
