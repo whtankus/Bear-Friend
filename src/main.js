@@ -1,6 +1,6 @@
 import './style.css';
 import { Game } from './core/Game.js';
-import { createOnlineClient } from './services/OnlineService.js';
+import { createOnlineClient, usernameToAuthEmail } from './services/OnlineService.js';
 
 // The account gate is the entry point. The game is not constructed until a
 // valid Supabase session exists.
@@ -14,10 +14,8 @@ function showFatalError(err, message) {
 
 const gate = document.getElementById('auth-gate');
 const form = document.getElementById('startup-auth-form');
-const emailInput = document.getElementById('startup-email');
 const passwordInput = document.getElementById('startup-password');
 const usernameInput = document.getElementById('startup-username');
-const usernameWrap = document.getElementById('startup-username-wrap');
 const message = document.getElementById('startup-auth-message');
 const submit = document.getElementById('startup-submit');
 const loginTab = document.getElementById('auth-tab-login');
@@ -36,8 +34,7 @@ function setMessage(text, isError = false) {
 function setMode(next) {
   mode = next;
   const signup = mode === 'signup';
-  usernameWrap.hidden = !signup;
-  usernameInput.required = signup;
+  usernameInput.required = true;
   passwordInput.autocomplete = signup ? 'new-password' : 'current-password';
   submit.textContent = signup ? 'Create account and enter' : 'Log in and enter';
   loginTab.classList.toggle('active', !signup);
@@ -95,32 +92,26 @@ form?.addEventListener('submit', async (event) => {
   submit.disabled = true;
   setMessage(mode === 'signup' ? 'Creating your account…' : 'Signing you in…');
   try {
-    const email = emailInput.value.trim();
+    const username = usernameInput.value.trim().toLowerCase();
     const password = passwordInput.value;
-    if (mode === 'signup') {
-      const username = usernameInput.value.trim().toLowerCase();
-      if (!/^[a-z0-9_]{3,20}$/.test(username)) {
-        throw new Error('Username must be 3–20 characters using letters, numbers or underscores.');
-      }
-      const { data, error } = await client.auth.signUp({
-        email,
-        password,
-        options: {
-          data: { username, display_name: username },
-          emailRedirectTo: globalThis.location.href.split('#')[0],
-        },
-      });
-      if (error) throw error;
-      if (!data.session) {
-        setMessage('Account created. Check your email to confirm it, then log in here.');
-        setMode('login');
-        emailInput.value = email;
-        return;
-      }
-    } else {
-      const { error } = await client.auth.signInWithPassword({ email, password });
-      if (error) throw error;
+    if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+      throw new Error('Username must be 3–20 characters using letters, numbers or underscores.');
     }
+    if (password.length < 8) throw new Error('Password must be at least 8 characters.');
+    const email = usernameToAuthEmail(username);
+    if (mode === 'signup') {
+      const { data, error } = await client.functions.invoke('username-auth', {
+        body: { username, password },
+      });
+      if (error) {
+        let detail = '';
+        try { detail = (await error.context?.json?.())?.error || ''; } catch {}
+        throw new Error(detail || error.message || 'Could not create your account.');
+      }
+      if (data?.error) throw new Error(data.error);
+    }
+    const { error } = await client.auth.signInWithPassword({ email, password });
+    if (error) throw error;
     await launchGame();
   } catch (error) {
     setMessage(error?.message || 'Authentication failed. Please try again.', true);
@@ -143,7 +134,7 @@ async function boot() {
     if (data.session) await launchGame();
     else {
       showGate();
-      emailInput.focus();
+      usernameInput.focus();
     }
   } catch (error) {
     showGate();
