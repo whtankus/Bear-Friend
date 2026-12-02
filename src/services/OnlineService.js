@@ -336,10 +336,9 @@ export class OnlineService {
       applyBearAccessory(bear, Number(payload.acc) || 0);
       bear.root.name = 'remote-bear-' + payload.userId;
       this.remotePlayers.set(payload.userId, bear);
-      this._notify();
     }
     bear.target = { x: Number(payload.x) || 0, y: Number(payload.y) || 0, z: Number(payload.z) || 0 };
-    if (!bear._positioned) { bear.root.position.set(bear.target.x, bear.target.y, bear.target.z); bear._positioned = true; }
+    if (!bear._positioned) { bear.root.position.set(bear.target.x, bear.target.y, bear.target.z); bear._positioned = true; this._notify(); }
     bear.root.rotation.y = Number(payload.face) || 0;
     bear.body.rotation.z = Number(payload.tilt) || 0;
     bear.remoteUsername = String(payload.username || 'Bear').slice(0, 20);
