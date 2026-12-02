@@ -45,11 +45,18 @@ export class Menus {
   }
 
   render() {
+    const draft = this.current === 'chat' ? this.body.querySelector?.('#chat-input')?.value : null;
     if (this.current === 'quests') this.body.innerHTML = this._quests();
     else if (this.current === 'journal') this.body.innerHTML = this._journal();
     else if (this.current === 'friends') this.body.innerHTML = this._friends();
     else if (this.current === 'chat') this.body.innerHTML = this._chat();
     else if (this.current === 'settings') this.body.innerHTML = this._settings();
+    if (this.current === 'chat') {
+      const input = this.body.querySelector?.('#chat-input');
+      if (input && draft) input.value = draft;
+      const history = this.body.querySelector?.('#chat-history');
+      if (history) history.scrollTop = history.scrollHeight;
+    }
   }
 
   _quests() {
