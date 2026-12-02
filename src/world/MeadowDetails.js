@@ -687,24 +687,24 @@ export class MeadowDetails {
       const body = new THREE.Mesh(bodyGeometry, new THREE.MeshStandardMaterial({
         color: colors[i], roughness: .55, metalness: .04,
       }));
-      body.scale.set(.48, .17, .2);
+      body.scale.set(.72, .27, .31);
       body.castShadow = true;
       fish.add(body);
 
       const tail = new THREE.Mesh(tailGeometry, body.material);
       tail.rotation.z = Math.PI / 2;
-      tail.position.x = -.48;
+      tail.position.x = -.69;
       tail.scale.set(.8, .8, .8);
       fish.add(tail);
 
       const fin = new THREE.Mesh(finGeometry, body.material);
-      fin.position.set(-.02, .16, 0);
+      fin.position.set(-.03, .24, 0);
       fin.rotation.z = Math.PI;
       fish.add(fin);
 
       const eyeMaterial = new THREE.MeshBasicMaterial({ color: 0x30251e });
       const eye = new THREE.Mesh(new THREE.SphereGeometry(.025, 6, 5), eyeMaterial);
-      eye.position.set(.31, .035, .16);
+      eye.position.set(.47, .06, .245);
       fish.add(eye);
 
       const angle = i * Math.PI * 2 / 3 + .35;
@@ -712,7 +712,7 @@ export class MeadowDetails {
       const baseX = 24 + Math.cos(angle) * radius;
       const baseZ = -18 + Math.sin(angle) * radius * .62;
       fish.userData = { baseX, baseZ, waterY, angle, phase: i * .37, tail };
-      fish.position.set(baseX, waterY - .32, baseZ);
+      fish.position.set(baseX, waterY + .12, baseZ);
       fish.rotation.y = angle + Math.PI / 2;
       this._add(fish);
       this.fish.push(fish);
@@ -732,13 +732,13 @@ export class MeadowDetails {
     });
     this.fish.forEach((fish) => {
       const u = fish.userData;
-      const cycle = (time * .12 + u.phase) % 1;
-      const leap = cycle > .78 && cycle < .96
-        ? Math.sin(((cycle - .78) / .18) * Math.PI) : 0;
+      const cycle = (time * .22 + u.phase) % 1;
+      const leap = cycle > .72 && cycle < .98
+        ? Math.sin(((cycle - .72) / .26) * Math.PI) : 0;
       const swim = time * .42 + u.angle;
       fish.position.x = u.baseX + Math.sin(swim) * .42;
       fish.position.z = u.baseZ + Math.cos(swim * .83) * .28;
-      fish.position.y = u.waterY - .32 + leap * .82;
+      fish.position.y = u.waterY + .12 + leap * 1.35;
       fish.rotation.y = Math.atan2(Math.cos(swim) * .42, -Math.sin(swim * .83) * .23);
       fish.rotation.z = leap * .72;
       u.tail.rotation.x = Math.sin(time * 8 + u.phase * 9) * .34;
