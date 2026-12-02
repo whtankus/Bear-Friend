@@ -13,6 +13,7 @@ export class MeadowDetails {
     this.butterflies = [];
     this.ripples = [];
     this.glints = [];
+    this.fish = [];
     this.colliders = [];
     this.platforms = [];
     this.seed = 0x43dfe6a1;
@@ -22,6 +23,7 @@ export class MeadowDetails {
     this._buildRocks();
     this._buildFlowerPatches();
     this._buildPondDetails();
+    this._buildPondFish();
     this._buildPondStream();
     this._buildForestFloor();
     this._buildCabin();
@@ -669,6 +671,54 @@ export class MeadowDetails {
     }
   }
 
+  // Small fish add subtle movement beneath the main pond surface and make
+  // occasional short leaps. This is visual-only: it does not alter terrain,
+  // collision, water height, or the shared world RNG.
+  _buildPondFish() {
+    const waterY = this.terrain.height(24, -18) + 1.43;
+    const bodyGeometry = new THREE.SphereGeometry(1, 12, 8);
+    const tailGeometry = new THREE.ConeGeometry(.2, .32, 5);
+    const finGeometry = new THREE.ConeGeometry(.12, .24, 5);
+    const colors = [0xe9a45e, 0xf0c86d, 0xd98b83];
+
+    for (let i = 0; i < 3; i++) {
+      const fish = new THREE.Group();
+      fish.name = 'pond-fish-' + i;
+      const body = new THREE.Mesh(bodyGeometry, new THREE.MeshStandardMaterial({
+        color: colors[i], roughness: .55, metalness: .04,
+      }));
+      body.scale.set(.48, .17, .2);
+      body.castShadow = true;
+      fish.add(body);
+
+      const tail = new THREE.Mesh(tailGeometry, body.material);
+      tail.rotation.z = Math.PI / 2;
+      tail.position.x = -.48;
+      tail.scale.set(.8, .8, .8);
+      fish.add(tail);
+
+      const fin = new THREE.Mesh(finGeometry, body.material);
+      fin.position.set(-.02, .16, 0);
+      fin.rotation.z = Math.PI;
+      fish.add(fin);
+
+      const eyeMaterial = new THREE.MeshBasicMaterial({ color: 0x30251e });
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(.025, 6, 5), eyeMaterial);
+      eye.position.set(.31, .035, .16);
+      fish.add(eye);
+
+      const angle = i * Math.PI * 2 / 3 + .35;
+      const radius = 2.6 + (i % 2) * 1.4;
+      const baseX = 24 + Math.cos(angle) * radius;
+      const baseZ = -18 + Math.sin(angle) * radius * .62;
+      fish.userData = { baseX, baseZ, waterY, angle, phase: i * .37, tail };
+      fish.position.set(baseX, waterY - .32, baseZ);
+      fish.rotation.y = angle + Math.PI / 2;
+      this._add(fish);
+      this.fish.push(fish);
+    }
+  }
+
   update(dt, time) {
     this.ripples.forEach((ring, i) => {
       const phase = (time * .14 + i / this.ripples.length) % 1;
@@ -679,6 +729,19 @@ export class MeadowDetails {
     this.glints.forEach((glint, i) => {
       glint.material.opacity = .09 + .07 * (.5 + .5 * Math.sin(time * 1.3 + i));
       glint.position.x += Math.sin(time * .4 + i) * dt * .025;
+    });
+    this.fish.forEach((fish) => {
+      const u = fish.userData;
+      const cycle = (time * .12 + u.phase) % 1;
+      const leap = cycle > .78 && cycle < .96
+        ? Math.sin(((cycle - .78) / .18) * Math.PI) : 0;
+      const swim = time * .42 + u.angle;
+      fish.position.x = u.baseX + Math.sin(swim) * .42;
+      fish.position.z = u.baseZ + Math.cos(swim * .83) * .28;
+      fish.position.y = u.waterY - .32 + leap * .82;
+      fish.rotation.y = Math.atan2(Math.cos(swim) * .42, -Math.sin(swim * .83) * .23);
+      fish.rotation.z = leap * .72;
+      u.tail.rotation.x = Math.sin(time * 8 + u.phase * 9) * .34;
     });
     this.butterflies.forEach((group) => {
       const phase = group.userData.phase;
