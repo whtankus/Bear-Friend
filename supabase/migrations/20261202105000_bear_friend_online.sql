@@ -137,3 +137,27 @@ grant select, insert, update on public.friend_requests to authenticated;
 grant select, insert, update on public.world_invites to authenticated;
 
 alter publication supabase_realtime add table public.friend_requests, public.world_invites;
+
+-- Restrict each private world channel to the two players on its invitation.
+create policy "Friend invite participants can read their world channel"
+on realtime.messages for select to authenticated
+using (
+  realtime.messages.extension in ('broadcast','presence')
+  and exists (
+    select 1 from public.world_invites i
+    where (select realtime.topic()) = 'bear-friend-world:' || i.room_id::text
+      and (select auth.uid()) in (i.host_id, i.guest_id)
+      and i.status in ('pending','accepted')
+  )
+);
+create policy "Friend invite participants can publish to their world channel"
+on realtime.messages for insert to authenticated
+with check (
+  realtime.messages.extension in ('broadcast','presence')
+  and exists (
+    select 1 from public.world_invites i
+    where (select realtime.topic()) = 'bear-friend-world:' || i.room_id::text
+      and (select auth.uid()) in (i.host_id, i.guest_id)
+      and i.status in ('pending','accepted')
+  )
+);
