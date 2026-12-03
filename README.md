@@ -39,7 +39,7 @@ The production website is generated in `dist/`.
 
 - **Connected home:** the cabin in the meadow now has a real open front door. Walk in to enter the living room, walk out of the living room door to step back outside in front of the cabin (with a fade). The 🏠/🌳 button uses the same doors. Dirt paths link the cabin to the meadow trail, and the trail to the bridge.
 - **Walkable bridge:** an arched timber bridge across the river with solid rails, lanterns and supports. The ground height follows the deck, so the bear walks over it (and the companion, bunny and camera follow).
-- **Living water:** the river flows (animated texture), has reeds, cattails, bank rocks and lily pads, and can be waded through (slower, with ripples and splashes). Stepping stones cross it downstream, there is a pond dock with a bench, and fish leap out of the river and pond.
+- **Living water:** the river flows (animated texture), has reeds, cattails, bank rocks and lily pads, and can be waded through (slower, with ripples and splashes). Stepping stones cross it downstream, there is a pond dock with a bench, and water ripples animate around the river and pond.
 - **More trees and plants:** pine, birch and cherry-blossom trees, berry bushes, a picket fence, planters, log pile, mailbox, gable-filled roof, chimney smoke and lanterns that glow brighter at night. A stray tree blob that used to sit at the world origin is fixed.
 - **Sound:** flowing-water, wind and rain layers (louder near water / in rain), daytime birds, night crickets and an owl, a ticking clock indoors, and footsteps that change on grass, dirt path, wood, stone, water and the indoor floor. Door and splash sounds are included. All synthesised, no audio files.
 
