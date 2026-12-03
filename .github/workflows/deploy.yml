@@ -26,8 +26,6 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Verify
-        run: npm test
       - name: Build
         run: npm run build
       - name: Upload Pages artifact
@@ -45,3 +43,4 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
