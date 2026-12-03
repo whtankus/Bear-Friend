@@ -332,12 +332,12 @@ export class WorldExtras {
     birchBarkTex.wrapS = birchBarkTex.wrapT = THREE.RepeatWrapping; birchBarkTex.repeat.set(1, 3);
 
     // pines: four layered drooping boughs on a bark trunk (rooted deep into terrain)
-    const pines = this._spots(46, 3.2), pn = pines.length;
+    const pines = this._spots(66, 3.5), pn = pines.length;
     const pTrunk = this._mesh(new THREE.CylinderGeometry(.14, .30, 2.45, 7), new THREE.MeshStandardMaterial({ color: 0x7a5a42, map: env.barkTexture || null, roughness: .96 }), pn, 'pine-trunks');
     const pm = leafMat(), cones = [0, 1, 2, 3].map((k) => this._mesh(new THREE.ConeGeometry(1.3, 1.55, 8), pm, pn, 'pine-cones-' + k));
     pines.forEach((p, i) => {
-      const s = .85 + this.random() * .85, y = terr(p.x, p.z), ry = this.random() * 6;
-      set(pTrunk, i, p.x, y + .48 * s, p.z, s, s, s, ry);
+      const s = 1.05 + this.random() * .95, y = terr(p.x, p.z), ry = this.random() * 6;
+      set(pTrunk, i, p.x, y + 1.225 * s, p.z, s, s, s, ry);
       set(cones[0], i, p.x, y + 1.85 * s, p.z, 1.24 * s, .95 * s, 1.24 * s, ry);
       set(cones[1], i, p.x, y + 2.65 * s, p.z, .98 * s, .9 * s, .98 * s, ry + .5);
       set(cones[2], i, p.x, y + 3.4 * s, p.z, .74 * s, .8 * s, .74 * s, ry + 1.1);
@@ -349,12 +349,12 @@ export class WorldExtras {
     finish(pTrunk, ...cones);
 
     // birches: pale lenticel trunks with airy golden-green crowns (rooted deep into terrain)
-    const birches = this._spots(26, 3), bn = birches.length;
+    const birches = this._spots(36, 3.25), bn = birches.length;
     const bTrunk = this._mesh(new THREE.CylinderGeometry(.09, .18, 3.9, 7), new THREE.MeshStandardMaterial({ color: 0xffffff, map: birchBarkTex, roughness: .9 }), bn, 'birch-trunks');
     const bm = leafMat(), crowns = [0, 1, 2, 3].map((k) => this._mesh(new THREE.IcosahedronGeometry(.95, 1), bm, bn, 'birch-crown-' + k));
     birches.forEach((p, i) => {
-      const s = .85 + this.random() * .6, y = terr(p.x, p.z);
-      set(bTrunk, i, p.x, y + 1.25 * s, p.z, s, s, s);
+      const s = 1.05 + this.random() * .8, y = terr(p.x, p.z);
+      set(bTrunk, i, p.x, y + 1.95 * s, p.z, s, s, s);
       set(crowns[0], i, p.x, y + 3.6 * s, p.z, .95 * s, 1.15 * s, .95 * s);
       set(crowns[1], i, p.x + .55 * s, y + 3.1 * s, p.z - .25 * s, .72 * s, .8 * s, .72 * s);
       set(crowns[2], i, p.x - .45 * s, y + 3.9 * s, p.z + .35 * s, .64 * s, .72 * s, .64 * s);
@@ -376,8 +376,8 @@ export class WorldExtras {
     const cTrunk = this._mesh(new THREE.CylinderGeometry(.18, .35, 2.65, 7), new THREE.MeshStandardMaterial({ color: 0x6b4a3a, map: env.barkTexture || null, roughness: 1 }), cn, 'cherry-trunks');
     const blossoms = this._mesh(new THREE.IcosahedronGeometry(.9, 1), leafMat(), cn * 5, 'cherry-blossoms');
     cherries.forEach((p, i) => {
-      const s = 1 + this.random() * .5, y = terr(p.x, p.z);
-      set(cTrunk, i, p.x, y + .58 * s, p.z, s, s, s, this.random() * 6);
+      const s = 1.2 + this.random() * .65, y = terr(p.x, p.z);
+      set(cTrunk, i, p.x, y + 1.325 * s, p.z, s, s, s, this.random() * 6);
       for (let j = 0; j < 5; j++) {
         const a = j * 1.26 + this.random(), r = j === 4 ? 0 : 1.0 * s, h = (j === 4 ? 3.9 : 3.0 + (j % 2) * .45) * s;
         set(blossoms, i * 5 + j, p.x + Math.cos(a) * r, y + h, p.z + Math.sin(a) * r, (1.15 + this.random() * .3) * s, (.85 + this.random() * .2) * s, (1.1 + this.random() * .3) * s, a);
@@ -397,8 +397,8 @@ export class WorldExtras {
     const wCrown = this._mesh(new THREE.IcosahedronGeometry(1.5, 1), leafMat(), wn, 'willow-crowns');
     const wFronds = this._mesh(new THREE.CylinderGeometry(.08, .22, 2.6, 5), leafMat(), wn * 7, 'willow-fronds');
     willowSpots.forEach((p, i) => {
-      const y = terr(p.x, p.z), s = 1.15 + (i % 2) * .25;
-      set(wTrunk, i, p.x, y + .85 * s, p.z, s, s, s, i * 1.1);
+      const y = terr(p.x, p.z), s = 1.35 + (i % 2) * .35;
+      set(wTrunk, i, p.x, y + 1.575 * s, p.z, s, s, s, i * 1.1);
       set(wCrown, i, p.x, y + 3.2 * s, p.z, 1.3 * s, .9 * s, 1.3 * s);
       col.setHSL(.28 + (i % 3) * .02, .44, .41);
       wCrown.setColorAt(i, col);
@@ -414,19 +414,19 @@ export class WorldExtras {
 
     // Horizon perimeter forest ring framing the entire sanctuary valley
     const rimSpots = [];
-    for (let i = 0; i < 88; i++) {
-      const a = (i / 88) * Math.PI * 2 + (this.random() - .5) * .05;
+    for (let i = 0; i < 108; i++) {
+      const a = (i / 108) * Math.PI * 2 + (this.random() - .5) * .05;
       const rad = 99 + this.random() * 14;
       const rx = Math.max(-114, Math.min(114, Math.cos(a) * rad * 1.15));
       const rz = Math.max(-114, Math.min(114, Math.sin(a) * rad * 1.15));
-      rimSpots.push({ x: rx, z: rz, s: 1.4 + this.random() * 1.1 });
+      rimSpots.push({ x: rx, z: rz, s: 1.7 + this.random() * 1.2 });
     }
     const rTrunk = this._mesh(new THREE.CylinderGeometry(.2, .38, 2.8, 6), pTrunk.material, rimSpots.length, 'rim-trunks', false);
     const rCone1 = this._mesh(new THREE.ConeGeometry(1.5, 2.4, 7), pm, rimSpots.length, 'rim-cones-1', false);
     const rCone2 = this._mesh(new THREE.ConeGeometry(1.1, 2.1, 7), pm, rimSpots.length, 'rim-cones-2', false);
     rimSpots.forEach((p, i) => {
       const y = terr(p.x, p.z), s = p.s;
-      set(rTrunk, i, p.x, y + .6 * s, p.z, s, s, s);
+      set(rTrunk, i, p.x, y + 1.4 * s, p.z, s, s, s);
       set(rCone1, i, p.x, y + 2.6 * s, p.z, s, s, s);
       set(rCone2, i, p.x, y + 3.8 * s, p.z, s, s, s);
       col.setHSL(.34 + this.random() * .06, .48, .28 + this.random() * .1);
