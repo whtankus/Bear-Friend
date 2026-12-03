@@ -147,7 +147,7 @@ export class Environment {
     this.colliders.push(...this.details.colliders);
 
     this.gardenObjects = [terrain.mesh, this.trunk, this.branches, this.leaf1, this.leaf2, this.leaf3, this.leafCrown, this.treeRoots,
-      this.flowers, ...this.clouds, this.grass, this.meadowTufts, this.water, this.pondGlowRing, this.stars, this.fireflies,
+      this.flowers, ...this.clouds, this.grass, this.meadowTufts, this.water, this.pondGlowRing, this.stars, this.fireflies, this.leafClusters,
       ...this.details.objects, this.weather.drops];
   }
 
@@ -202,12 +202,38 @@ export class Environment {
     this.treeRoots = new THREE.InstancedMesh(
       new THREE.ConeGeometry(.54, .95, 7), branchMaterial, count
     );
+    // Rounded, overlapping foliage masses give each tree a fuller silhouette
+    // than the old two-lump low-poly canopy, while keeping draw calls batched.
+    const clusterMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, metalness: 0 });
+    addSway(clusterMaterial, this.timeUniform, .045, '.72', 1.25);
+    this.leafClusters = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(1, 10, 8), clusterMaterial, count * 7
+    );
+    this.leafClusters.name = 'forest-rounded-foliage-clusters';
     const color = new THREE.Color();
 
     for (let i = 0; i < count; i++) {
       const tree = this.treeData[i], s = tree.scale;
       this.leaf1.getColorAt(i, color);
       const branchCount = 2 + (tree.type % 3);
+      const crownY = (2.72 + tree.type * .08) * s;
+      // Six outer leaf masses and one crown cap overlap organically around
+      // the existing canopy. Their deterministic placement preserves the
+      // shared world RNG and therefore all established meadow locations.
+      for (let k = 0; k < 7; k++) {
+        const angle = tree.rotation + (k / 6) * Math.PI * 2 + (k % 2) * .16;
+        const ring = k === 6 ? .12 : .88 + .08 * Math.sin(k * 2.1 + tree.type);
+        const height = k === 6 ? crownY + 1.12 * s : crownY + (.12 + .22 * Math.sin(k * 1.7 + tree.type)) * s;
+        dum.position.set(tree.x + Math.cos(angle) * ring * s, tree.y + height, tree.z + Math.sin(angle) * ring * s);
+        dum.rotation.set(.08 * Math.sin(angle), angle, .06 * Math.cos(angle));
+        const fullness = .82 + .12 * Math.sin(k * 2.4 + tree.type);
+        dum.scale.set(s * fullness * (k === 6 ? .9 : 1), s * (k === 6 ? .92 : .84 + .12 * Math.cos(k)), s * fullness * (k === 6 ? .9 : .96));
+        dum.updateMatrix();
+        this.leafClusters.setMatrixAt(i * 7 + k, dum.matrix);
+        const tint = color.clone();
+        tint.offsetHSL((k - 3) * .004, .025, (k % 3 - 1) * .035);
+        this.leafClusters.setColorAt(i * 7 + k, tint);
+      }
       const canopyWidth = [1.18, .88, 1.34, 1.02][tree.type];
       dum.position.set(tree.x, tree.y + .06 * s, tree.z);
       dum.rotation.set(0, tree.rotation, 0);
@@ -259,7 +285,7 @@ export class Environment {
       this.leafCrown.setColorAt(i, color);
     }
 
-    [this.branches, this.leaf3, this.leafCrown, this.treeRoots].forEach((mesh) => {
+    [this.branches, this.leaf3, this.leafCrown, this.treeRoots, this.leafClusters].forEach((mesh) => {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.instanceMatrix.needsUpdate = true;

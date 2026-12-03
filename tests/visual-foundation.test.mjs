@@ -144,9 +144,12 @@ try {
   assert.equal(environment.branches.count, 360, 'four branch slots are reserved per existing tree for varied branch layouts');
   assert.equal(environment.leaf3.count, 360, 'additional foliage cluster slots are instanced for varied tree canopies');
   assert.equal(environment.leafCrown.count, 90, 'one rounded crown is built per existing tree');
+  assert.equal(environment.leafClusters.count, 630, 'seven additional rounded foliage clusters build fuller tree canopies');
+  assert.equal(environment.leafClusters.name, 'forest-rounded-foliage-clusters', 'new foliage layer has a stable scene identifier');
   assert.ok(environment.gardenObjects.includes(environment.weather.drops), 'weather is included in meadow visibility');
   environment.setGardenVisible(false);
   assert.equal(environment.branches.visible, false, 'tree detail hides when leaving the meadow');
+  assert.equal(environment.leafClusters.visible, false, 'new foliage layer hides when leaving the meadow');
   assert.equal(environment.weather.drops.visible, false, 'rain hides when leaving the meadow');
   environment.setGardenVisible(true);
   environment.animate(1 / 60, 5, .4, 0, 0, 'garden');
