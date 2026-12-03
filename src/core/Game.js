@@ -23,6 +23,7 @@ import { OnlineService } from '../services/OnlineService.js';
 import { QuestManager } from '../systems/QuestManager.js';
 import { CollectibleManager } from '../systems/CollectibleManager.js';
 import { ChatSystem } from '../features/chat/ChatSystem.js';
+import { HoldHandsSystem } from '../features/multiplayer/HoldHandsSystem.js';
 import { ParticleSystem } from '../systems/ParticleSystem.js';
 import { InteractionManager } from '../systems/InteractionManager.js';
 import { Emotes } from '../interactions/Emotes.js';
@@ -66,8 +67,8 @@ export class Game {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(SKY);
-    this.scene.fog = new THREE.FogExp2(SKY, .009);
-    this.camera = new THREE.PerspectiveCamera(55, 1, .1, 400);
+    this.scene.fog = new THREE.FogExp2(SKY, .0105);
+    this.camera = new THREE.PerspectiveCamera(55, 1, .1, 520);
     this.lights = createLighting(this.scene);
 
     // world
@@ -115,6 +116,7 @@ export class Game {
     this.save = new SaveManager();
     this.online = new OnlineService(this, this.onlineClient);
     this.chat = new ChatSystem(this);
+    this.holdHands = new HoldHandsSystem(this);
     this.quests = new QuestManager(this);
     this.emotes = new Emotes(this);
     this.menus = new Menus(this);
@@ -154,6 +156,7 @@ export class Game {
   // the room spawns just inside its door.
   setMode(mode, spawn) {
     if (this.interaction) this.interaction.standUp();
+    if (this.holdHands) this.holdHands.release(null);
     const P = this.player.physics;
     const sp = spawn || (mode === 'room' ? { x: 0, z: 5, face: Math.PI } : this.extras.spawn);
     this.terrain.mode = mode;
@@ -216,7 +219,8 @@ export class Game {
   _frame(dt, alpha, tm) {
     const terrain = this.terrain, P = this.player.physics, mode = terrain.mode;
     this.player.update(dt, alpha, tm);
-    if (this.online) this.online.update(dt);
+    if (this.holdHands) this.holdHands.update(dt);
+    if (this.online) this.online.update(dt, tm);
     if (this.chat) this.chat.update(dt);
     const { ix, iy, iz } = this.player;
     const bx = terrain.boundX, bz = terrain.boundZ;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RIVER_ANCHORS } from './Terrain.js';
 
 // Ambient meadow life: a winding river, pond inlet, timber bridge, woodland animals,
 // frogs, soaring swallows, dragonflies, bees, and moths.
@@ -11,7 +12,7 @@ export class MeadowLife {
   random() { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0; return this.seed / 4294967296; }
   add(object) { this.scene.add(object); this.objects.push(object); return object; }
   _river() {
-    const anchors = [[-88,-35],[-64,-27],[-42,-31],[-19,-21],[4,-24],[27,-14],[51,-18],[76,-7],[96,1]];
+    const anchors = RIVER_ANCHORS;
     const catmull = (p0,p1,p2,p3,t) => .5 * (2*p1 + (-p0+p2)*t + (2*p0-5*p1+4*p2-p3)*t*t + (-p0+3*p1-3*p2+p3)*t*t*t);
     const path = [];
     for (let i=0;i<anchors.length-1;i++) {

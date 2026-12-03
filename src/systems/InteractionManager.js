@@ -47,6 +47,9 @@ export class InteractionManager {
     const bp = g.bunny.group.position;
     push('bunny', this._hasBerries() ? 'Give berry to Bunny' : 'Pet Bunny', this._hasBerries() ? '🍓' : '🐰', bp.x, bp.z, 2.6);
 
+    const holdPrompt = g.holdHands?.findPrompt();
+    if (holdPrompt) candidates.push(holdPrompt);
+
     if (mode === 'room') {
       const r = g.room;
       push('cocoa', 'Sip warm cocoa', '☕', r.cocoaPos.x, r.cocoaPos.z, 2.6);
@@ -126,6 +129,10 @@ export class InteractionManager {
       this.standUp();
       return true;
     }
+
+    if (target.id === 'hold-accept') return !!g.holdHands?.acceptIncoming();
+    if (target.id === 'hold-release') { g.holdHands?.release('Let go of hands'); return true; }
+    if (target.id === 'hold-request' && target.data) return !!g.holdHands?.request(target.data.uid, target.data.username);
 
     if (target.id === 'bunny') {
       const fed = this._hasBerries();

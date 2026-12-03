@@ -122,9 +122,14 @@ export class Menus {
       ? online.friends.map((p) => {
         const nearby = this.game.chat?.isNear(p.id);
         const muted = this.game.chat?.muted.has(p.id);
-        return '<div class="row"><div class="rt"><span>🐻 <b>' + escapeHtml(p.username) + '</b> <small>' + (nearby ? '🟢 nearby' : (online.onlineIds?.has(p.id) ? '🟢 online' : '⚪ offline')) + '</small></span>'
-          + (nearby ? '<button class="pill" data-a="chat-open" data-id="' + p.id + '">' + (muted ? 'Chat (muted)' : 'Chat') + '</button>' : (online.worldRole === 'guest' ? '' : '<button class="pill" data-a="world-invite" data-id="' + p.id + '">Invite to world</button>'))
-          + '</div></div>';
+        const hosting = online.onlineWorlds?.get(p.id);
+        const statusText = nearby ? '🟢 nearby' : (hosting ? '🏡 hosting world' : (online.onlineIds?.has(p.id) ? '🟢 online' : '⚪ offline'));
+        const actionBtn = nearby
+          ? '<button class="pill" data-a="chat-open" data-id="' + p.id + '">' + (muted ? 'Chat (muted)' : 'Chat') + '</button>'
+          : (hosting && !online.worldChannel
+            ? '<button class="pill" data-a="world-join" data-id="' + p.id + '">Join world</button>'
+            : (online.worldRole === 'guest' ? '' : '<button class="pill" data-a="world-invite" data-id="' + p.id + '">Invite to world</button>'));
+        return '<div class="row"><div class="rt"><span>🐻 <b>' + escapeHtml(p.username) + '</b> <small>' + statusText + '</small></span>' + actionBtn + '</div></div>';
       }).join('')
       : '<div class="row">No friends yet. Search for a username above.</div>';
     const invitations = online.invites.filter((i) => i.guest_id === online.user.id && i.status === 'pending' && Date.parse(i.expires_at) > Date.now());
@@ -132,7 +137,9 @@ export class Menus {
       ? '<b>World invitations</b>' + invitations.map((i) => '<div class="row rt"><span>🏡 Invitation to join a friend</span><span><button class="pill" data-a="world-accept" data-id="' + i.id + '">Join</button> <button class="pill g" data-a="world-decline" data-id="' + i.id + '">Decline</button></span></div>').join('')
       : '';
     const outgoing = online.outgoing.length ? '<small>' + online.outgoing.length + ' friend request(s) awaiting a reply.</small>' : '';
-    const worldStatus = online.worldChannel ? '<div class="row rt"><span>🌍 ' + (online.worldRole === 'host' ? 'Hosting a shared world' : 'Visiting a friend’s world') + '</span><button class="pill g" data-a="world-leave">Leave world</button></div>' : '';
+    const worldStatus = online.worldChannel
+      ? '<div class="row rt"><span>🌍 ' + (online.worldRole === 'host' ? 'Hosting a shared world' : 'Visiting a friend’s world') + '</span><button class="pill g" data-a="world-leave">Leave world</button></div>'
+      : '<div class="row rt"><span>🌍 Playing solo</span><button class="pill" data-a="world-host">Open world to friends</button></div>';
     return '<div class="row rt"><span>Signed in as <b>@' + escapeHtml(profile.username || 'loading') + '</b></span><button class="pill g" data-a="auth-signout">Log out</button></div>' + worldStatus
       + '<input type="search" id="fs" placeholder="Search by username…" autocomplete="off"><div id="fres"><small>Enter at least 2 characters to search.</small></div>'
       + incoming + outgoing + '<b>Friends</b>' + friends + inviteHtml
@@ -247,6 +254,8 @@ export class Menus {
         else if (a === 'auth-signin') await online.signIn({ email: value('auth-email'), password: value('auth-password') });
         else if (a === 'auth-signout') await online.signOut();
         else if (a === 'world-leave') { await online.leaveWorld(true); online.message = 'You left the shared world.'; }
+        else if (a === 'world-host') await online.hostWorld();
+        else if (a === 'world-join') await online.joinFriendWorld(b.dataset.id);
         else if (a === 'friend-add') await online.sendFriendRequest(b.dataset.id);
         else if (a === 'friend-accept') await online.respondFriendRequest(b.dataset.id, 'accepted');
         else if (a === 'friend-decline') await online.respondFriendRequest(b.dataset.id, 'declined');

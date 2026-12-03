@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // Shared river centerline anchors and pond sites so Terrain, MeadowLife,
 // MeadowDetails, and WorldExtras align to the exact same water geography.
-export const RIVER_ANCHORS = [[-88, -35], [-64, -27], [-42, -31], [-19, -21], [4, -24], [27, -14], [51, -18], [76, -7], [96, 1]];
+export const RIVER_ANCHORS = [[-138, -46], [-112, -40], [-88, -35], [-64, -27], [-42, -31], [-19, -21], [4, -24], [27, -14], [51, -18], [76, -7], [96, 1], [118, 7], [142, 14]];
 export const MAIN_POND = { x: 24, z: -18, r: 9.5 };
 export const SMALL_PONDS = [{ x: -39, z: 12, rx: 5.2, rz: 3.8 }, { x: 57, z: 39, rx: 4.1, rz: 3.1 }];
 
@@ -39,7 +39,7 @@ export class Terrain {
     // They are registered after the world is built so height() includes them at runtime.
     this.platforms = [];
 
-    const geo = new THREE.PlaneGeometry(240, 240, 160, 160);
+    const geo = new THREE.PlaneGeometry(340, 340, 200, 200);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
@@ -50,17 +50,17 @@ export class Terrain {
       const x = pos.getX(i), z = pos.getZ(i), h = this.height(x, z);
       pos.setY(i, h);
 
-      // Base sunlit meadow palette with natural earthy grass mottling.
-      const hue = .275 + .028 * Math.sin(x * .26) * Math.cos(z * .24);
-      const sat = .40 + .05 * Math.sin(x * .15 - z * .18);
-      const light = .47 + h * .018 + .038 * Math.sin(x * .75 + z * .65);
-      c.setHSL(hue, sat, Math.max(.28, Math.min(.66, light)));
+      // Base meadow palette with deeper, atmospheric fantasy grass mottling.
+      const hue = .28 + .028 * Math.sin(x * .26) * Math.cos(z * .24);
+      const sat = .42 + .06 * Math.sin(x * .15 - z * .18);
+      const light = .41 + h * .016 + .035 * Math.sin(x * .75 + z * .65);
+      c.setHSL(hue, sat, Math.max(.22, Math.min(.60, light)));
 
-      // Whispering Woods mossy forest floor (north side z < -24).
-      const woodsT = smoothstep(-20, -44, z);
+      // Whispering Woods & outer deep-forest mossy floor (north woods or outer glades).
+      const woodsT = Math.max(smoothstep(-20, -48, z), smoothstep(78, 118, Math.hypot(x, z)) * .85);
       if (woodsT > 0) {
-        woodsColor.setHSL(.305 + .02 * Math.sin(x * .3), .36, .35 + .035 * Math.cos(x * .4 + z * .4));
-        c.lerp(woodsColor, woodsT * .58);
+        woodsColor.setHSL(.315 + .02 * Math.sin(x * .3), .38, .27 + .032 * Math.cos(x * .4 + z * .4));
+        c.lerp(woodsColor, woodsT * .64);
       }
 
       // River & pond sandy/pebbly shoreline and wet silt beds.
@@ -137,13 +137,22 @@ export class Terrain {
   // Natural ground only (no bridge/dock): used to tell wading from walking on a deck.
   baseHeight(x, z) {
     const k = Math.min(1, Math.hypot(x, z) / 18);
-    // Gently level clearings around Bear Home (-42, 42) and Campfire (-18, 4) so builds sit flush.
+    // Gently level clearings around Bear Home (-42, 42), Campfire (-18, 4), and outer landmarks so builds sit flush.
     const homeFlat = smoothstep(5, 16, Math.hypot(x + 42, z - 42));
     const campFlat = smoothstep(3.5, 10, Math.hypot(x + 18, z - 4));
+    const gladeFlat = smoothstep(5, 14, Math.hypot(x + 92, z + 88));
+    const shrineFlat = smoothstep(5, 14, Math.hypot(x - 96, z + 86));
+    const hollowFlat = smoothstep(5, 14, Math.hypot(x + 108, z - 62));
     const hills = (Math.sin(x * .045) * Math.cos(z * .05) * 2.2 + Math.sin(x * .12 + z * .1) * .5) * k;
     const homeBase = (Math.sin(-42 * .045) * Math.cos(42 * .05) * 2.2 + Math.sin(-42 * .12 + 42 * .1) * .5);
     let h = hills * homeFlat + homeBase * (1 - homeFlat);
-    h = h * (.35 + .65 * campFlat);
+    h = h * (.35 + .65 * campFlat) * (.45 + .55 * gladeFlat) * (.45 + .55 * shrineFlat) * (.45 + .55 * hollowFlat);
+
+    // Lavender Lookout gentle scenic hill in the southeast (102, 72)
+    const lookoutDist = Math.hypot(x - 102, z - 72);
+    if (lookoutDist < 24) {
+      h += (1 - smoothstep(6, 24, lookoutDist)) * 2.6;
+    }
 
     // Main pond basin near (24, -18) smoothly merged with the winding river channel
     // so the river opens naturally into the pond without double-carving a pit.
@@ -161,13 +170,13 @@ export class Terrain {
 
     // Soft rolling hills framing the outer valley edge beyond playable bounds.
     const edge = Math.max(Math.abs(x), Math.abs(z));
-    if (edge > 94) {
-      const ridge = smoothstep(94, 120, edge);
-      h += ridge * (5.2 + 1.8 * Math.sin(x * .08) * Math.cos(z * .07));
+    if (edge > 140) {
+      const ridge = smoothstep(140, 170, edge);
+      h += ridge * (6.4 + 2.1 * Math.sin(x * .07) * Math.cos(z * .06));
     }
     return h;
   }
 
-  get boundX() { return this.mode === 'room' ? 13 : 100; }
-  get boundZ() { return this.mode === 'room' ? 10 : 100; }
+  get boundX() { return this.mode === 'room' ? 13 : 148; }
+  get boundZ() { return this.mode === 'room' ? 10 : 148; }
 }

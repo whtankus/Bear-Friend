@@ -1,4 +1,6 @@
-import { BEAR_COLORS, applyBearAccessory } from '../characters/Bear.js';
+import * as THREE from 'three';
+import { BEAR_COLORS, applyBearAccessory, applyBearColor } from '../characters/Bear.js';
+import { poseBear, applyEmote, applyHoldHands } from '../characters/CharacterAnimation.js';
 
 const SUPABASE_URL = 'https://cxnbpdhcahayjwbpbtaz.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_KLRRzvV7K3s9d3QXJMLd-w_g5dpsB86';
@@ -32,18 +34,24 @@ export class OnlineService {
     this.socialChannel = null;
     this.presenceChannel = null;
     this.onlineIds = new Set();
+    this.onlineWorlds = new Map();
     this.worldChannel = null;
     this.worldRoomId = null;
     this.worldRole = null;
     this.worldHostId = null;
     this.worldHostSeen = false;
     this.worldElapsed = 0;
+    this._idleElapsed = 0;
+    this._lastStateSig = '';
+    this._seenInviteIds = new Set();
+    this._reconnectTimer = null;
+    this._reconnectAttempts = 0;
     this.remotePlayers = new Map();
     this.joinedAsGuest = false;
-    this.worldHostId = null;
-    this.worldHostSeen = false;
     this.returnPoint = null;
     this.disposed = false;
+    this._proj = null;
+    this._nameplateLayer = null;
     this.ready = this._initialise();
   }
 
@@ -219,17 +227,54 @@ export class OnlineService {
     this.presenceChannel
       .on('presence', { event: 'sync' }, () => {
         const state = this.presenceChannel.presenceState();
-        this.onlineIds = new Set(Object.values(state).flat().map((item) => item.userId).filter(Boolean));
+        const items = Object.values(state).flat().filter((item) => item && item.userId);
+        this.onlineIds = new Set(items.map((item) => item.userId));
+        this.onlineWorlds.clear();
+        for (const item of items) {
+          if (item.worldRoomId && item.worldRole === 'host') {
+            this.onlineWorlds.set(item.userId, { roomId: item.worldRoomId, username: item.username || 'Bear' });
+          }
+        }
         this._notify();
       })
       .subscribe(async (status) => {
         if (status === 'SUBSCRIBED') {
-          await this.presenceChannel.track({
-            userId: this.user.id,
-            username: this.profile?.username || 'Bear',
-          });
+          await this._trackPresence();
         }
       });
+  }
+
+  async _trackPresence() {
+    if (!this.presenceChannel || !this.user) return;
+    try {
+      await this.presenceChannel.track({
+        userId: this.user.id,
+        username: this.profile?.username || 'Bear',
+        worldRoomId: this.worldRole === 'host' ? this.worldRoomId : null,
+        worldRole: this.worldRole || null,
+      });
+    } catch {
+      // ignore transient presence track errors
+    }
+  }
+
+  async hostWorld() {
+    if (!this.user) throw new Error('Sign in first.');
+    if (this.worldChannel && this.worldRole === 'host') return this.worldRoomId;
+    const roomId = globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `room-${this.user.id}-${Date.now()}`;
+    await this._startWorld(roomId, 'host', this.user.id);
+    this.message = 'Your world is now open for friends to join!';
+    this._notify();
+    return roomId;
+  }
+
+  async joinFriendWorld(friendId) {
+    if (!this.user) throw new Error('Sign in first.');
+    const info = this.onlineWorlds.get(friendId);
+    if (!info) throw new Error('Your friend is not currently hosting a shared world.');
+    await this._startWorld(info.roomId, 'guest', friendId);
+    this.message = `Joining @${info.username}’s world…`;
+    this._notify();
   }
 
   async _watchSocial() {
@@ -275,20 +320,39 @@ export class OnlineService {
       this.friends = data || [];
     } else this.friends = [];
     this.invites = invitations.data || [];
+    for (const inv of this.invites) {
+      if (inv.guest_id === uid && inv.status === 'pending' && Date.parse(inv.expires_at) > Date.now() && !this._seenInviteIds.has(inv.id)) {
+        this._seenInviteIds.add(inv.id);
+        const friend = this.friends.find((f) => f.id === inv.host_id);
+        const name = friend?.username ? `@${friend.username}` : 'A friend';
+        this.game.hud?.toast?.('World Invitation!', `${name} invited you — open Friends to join`, '🏡');
+      }
+    }
     this._notify();
   }
 
   async _startWorld(roomId, role, hostId = this.user?.id) {
-    if (!this.user || this.worldRoomId === roomId && this.worldChannel) return;
+    if (!this.user || (this.worldRoomId === roomId && this.worldChannel)) return;
     await this.leaveWorld(false);
     this.worldRoomId = roomId;
     this.worldRole = role;
     this.worldHostId = hostId;
     this.worldHostSeen = role === 'host';
     this.joinedAsGuest = role === 'guest';
+    this._reconnectAttempts = 0;
     if (this.joinedAsGuest) {
       const p = this.game.player.physics;
       this.returnPoint = { mode: this.game.terrain.mode, x: p.x, z: p.z, face: p.face };
+    }
+    this._connectWorldChannel(roomId);
+    void this._trackPresence();
+  }
+
+  _connectWorldChannel(roomId) {
+    if (!this.user || !this.client || this.disposed) return;
+    if (this.worldChannel) {
+      void this.client.removeChannel(this.worldChannel);
+      this.worldChannel = null;
     }
     this.worldChannel = this.client.channel('bear-friend-world:' + roomId, {
       config: { private: true, broadcast: { self: false }, presence: { key: this.user.id } },
@@ -297,27 +361,65 @@ export class OnlineService {
       .on('broadcast', { event: 'state' }, ({ payload }) => this._receiveWorldState(payload))
       .on('broadcast', { event: 'chat' }, ({ payload }) => this.game.chat?.receive(payload))
       .on('broadcast', { event: 'typing' }, ({ payload }) => this.game.chat?.receiveTyping(payload))
+      .on('broadcast', { event: 'hold_hands' }, ({ payload }) => this.game.holdHands?.receive(payload))
       .on('presence', { event: 'sync' }, () => {
+        if (!this.worldChannel) return;
         const state = this.worldChannel.presenceState();
         const ids = Object.values(state).flat().map((item) => item.userId).filter(Boolean);
-        if (ids.includes(this.worldHostId)) this.worldHostSeen = true;
+        const presentSet = new Set(ids);
+        if (presentSet.has(this.worldHostId)) this.worldHostSeen = true;
         else if (this.joinedAsGuest && this.worldHostSeen) {
           this.message = 'The host left the shared world.';
+          this.game.hud?.toast?.('World Closed', 'The host left the shared world.', '🏡');
           void this.leaveWorld(true);
           this._notify();
           return;
+        }
+        for (const [uid, bear] of this.remotePlayers.entries()) {
+          if (!presentSet.has(uid)) {
+            if (this.game.holdHands?.partnerId === uid) {
+              this.game.holdHands.forceRelease(`${bear.remoteUsername ? '@' + bear.remoteUsername : 'Your friend'} left the world.`);
+            }
+            if (performance.now() - (bear._lastPacketAt || 0) > 4000) {
+              this._removeRemotePlayer(uid);
+            }
+          }
+        }
+        // Immediately share our latest state when a new friend enters the room
+        for (const uid of presentSet) {
+          if (uid !== this.user.id && !this.remotePlayers.has(uid)) {
+            this.sendWorldStateNow();
+            break;
+          }
         }
         this._notify();
       })
       .subscribe(async (status) => {
         if (status === 'SUBSCRIBED') {
+          this._reconnectAttempts = 0;
           await this.worldChannel.track({
             userId: this.user.id,
             username: this.profile?.username || 'Bear',
             joinedAt: new Date().toISOString(),
           });
+          this.sendWorldStateNow();
+        } else if ((status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') && !this.disposed && this.worldRoomId === roomId) {
+          this._scheduleReconnect(roomId);
         }
       });
+  }
+
+  _scheduleReconnect(roomId) {
+    if (this._reconnectTimer || this._reconnectAttempts >= 3 || this.disposed) return;
+    this._reconnectAttempts++;
+    const delay = 1000 * Math.pow(2, this._reconnectAttempts - 1);
+    this.game.hud?.toast?.('Reconnecting…', 'Restoring shared world connection', '🔄');
+    this._reconnectTimer = setTimeout(() => {
+      this._reconnectTimer = null;
+      if (!this.disposed && this.worldRoomId === roomId) {
+        this._connectWorldChannel(roomId);
+      }
+    }, delay);
   }
 
   _receiveWorldState(payload) {
@@ -325,80 +427,248 @@ export class OnlineService {
     if (this.joinedAsGuest && payload.mode && !this._guestSpawned) {
       this._guestSpawned = true;
       this.game.setMode(payload.mode, {
-        x: Number(payload.x) + 2.4,
+        x: Number(payload.x) + 2.2,
         z: Number(payload.z),
         face: Number(payload.face) || 0,
       });
     }
     let bear = this.remotePlayers.get(payload.userId);
+    const furIdx = Number(payload.fur) || 0;
+    const accIdx = Number(payload.acc) || 0;
     if (!bear) {
-      const color = BEAR_COLORS[Number(payload.fur) || 0] || BEAR_COLORS[0];
+      const color = BEAR_COLORS[furIdx] || BEAR_COLORS[0];
       bear = this.game.bearFactory.makeBear(hex(color[0]), hex(color[1]), false, Math.random() * 10, hex(color[1]));
-      applyBearAccessory(bear, Number(payload.acc) || 0);
+      applyBearAccessory(bear, accIdx);
       bear.root.name = 'remote-bear-' + payload.userId;
+      bear._fur = furIdx;
+      bear._acc = accIdx;
       this.remotePlayers.set(payload.userId, bear);
+    } else {
+      if (bear._fur !== furIdx) { bear._fur = furIdx; applyBearColor(bear, furIdx); }
+      if (bear._acc !== accIdx) { bear._acc = accIdx; applyBearAccessory(bear, accIdx); }
     }
-    bear.target = { x: Number(payload.x) || 0, y: Number(payload.y) || 0, z: Number(payload.z) || 0 };
-    if (!bear._positioned) { bear.root.position.set(bear.target.x, bear.target.y, bear.target.z); bear._positioned = true; this._notify(); }
-    bear.root.rotation.y = Number(payload.face) || 0;
-    bear.body.rotation.z = Number(payload.tilt) || 0;
+
+    const px = Number(payload.x) || 0;
+    const py = Number(payload.y) || 0;
+    const pz = Number(payload.z) || 0;
+    const face = Number(payload.face) || 0;
+    const mode = payload.mode || 'garden';
+    const jumpDist = Math.hypot(bear.root.position.x - px, bear.root.position.z - pz);
+
+    bear.remoteState = {
+      x: px, y: py, z: pz,
+      vx: Number(payload.vx) || 0,
+      vy: Number(payload.vy) || 0,
+      vz: Number(payload.vz) || 0,
+      face,
+      mode,
+      ground: payload.ground !== false,
+      run: !!payload.run,
+      sit: !!payload.sit,
+      emote: payload.emote || null,
+      emoteT: Number(payload.emoteT) || 0,
+      holdWith: payload.holdWith || null,
+      holdSide: payload.holdSide || null,
+      receivedAt: performance.now(),
+    };
+    bear._lastPacketAt = bear.remoteState.receivedAt;
     bear.remoteUsername = String(payload.username || 'Bear').slice(0, 20);
+    bear.root.visible = mode === this.game.terrain.mode;
+
+    if (!bear._positioned || bear._lastMode !== mode || jumpDist > 14) {
+      bear.root.position.set(px, py, pz);
+      bear.root.rotation.y = face;
+      bear._positioned = true;
+      bear._lastMode = mode;
+      this._notify();
+    }
   }
 
-  update(dt) {
-    if (!this.enabled) return;
-    for (const bear of this.remotePlayers.values()) {
-      if (bear.target) bear.root.position.lerp(bear.target, Math.min(1, dt * 12));
-    }
-    if (!this.worldChannel || !this.user) return;
-    this.worldElapsed += dt;
-    if (this.worldElapsed < .1) return;
-    this.worldElapsed = 0;
-    const p = this.game.player.physics;
-    const payload = {
+  _buildStatePayload() {
+    const g = this.game, p = g.player.physics;
+    const sitting = !!(g.interaction && g.interaction.sitting);
+    const sp = Math.hypot(p.vx, p.vz);
+    const running = !sitting && g.player._axes?.run && sp > 5.4;
+    const hh = g.holdHands;
+    return {
       userId: this.user.id,
       username: this.profile?.username || 'Bear',
       x: Number(p.x.toFixed(3)),
       y: Number(p.y.toFixed(3)),
       z: Number(p.z.toFixed(3)),
+      vx: Number(p.vx.toFixed(2)),
+      vy: Number(p.vy.toFixed(2)),
+      vz: Number(p.vz.toFixed(2)),
       face: Number(p.face.toFixed(3)),
-      mode: this.game.terrain.mode,
-      fur: this.game.save.data.fur || 0,
-      acc: this.game.save.data.acc || 0,
-      tilt: Math.sin(performance.now() * .006) * Math.min(.08, Math.hypot(p.vx, p.vz) * .008),
+      mode: g.terrain.mode,
+      fur: g.save.data.fur || 0,
+      acc: g.save.data.acc || 0,
+      ground: !!p.ground,
+      run: !!running,
+      sit: sitting,
+      emote: g.emotes?.id || null,
+      emoteT: Number((g.emotes?.t || 0).toFixed(2)),
+      holdWith: hh?.partnerId || null,
+      holdSide: hh?.side || null,
     };
-    this.worldChannel.send({ type: 'broadcast', event: 'state', payload });
+  }
+
+  sendWorldStateNow() {
+    if (!this.worldChannel || !this.user) return;
+    const payload = this._buildStatePayload();
+    this.worldElapsed = 0;
+    this._idleElapsed = 0;
+    void this.worldChannel.send({ type: 'broadcast', event: 'state', payload });
+  }
+
+  update(dt, tm = 0) {
+    if (!this.enabled) return;
+    const now = performance.now();
+    const localMode = this.game.terrain.mode;
+
+    for (const [uid, bear] of this.remotePlayers.entries()) {
+      const s = bear.remoteState;
+      if (!s) continue;
+      if (now - s.receivedAt > 15000) {
+        this._removeRemotePlayer(uid);
+        continue;
+      }
+      bear.root.visible = s.mode === localMode;
+      const age = Math.min(.12, Math.max(0, (now - s.receivedAt) / 1000));
+      const tx = s.x + s.vx * age;
+      const ty = s.y + s.vy * age * .4;
+      const tz = s.z + s.vz * age;
+
+      const posBlend = 1 - Math.exp(-16 * dt);
+      bear.root.position.x += (tx - bear.root.position.x) * posBlend;
+      bear.root.position.y += (ty - bear.root.position.y) * posBlend;
+      bear.root.position.z += (tz - bear.root.position.z) * posBlend;
+
+      const angDiff = Math.atan2(Math.sin(s.face - bear.root.rotation.y), Math.cos(s.face - bear.root.rotation.y));
+      bear.root.rotation.y += angDiff * (1 - Math.exp(-16 * dt));
+
+      const sp = Math.hypot(s.vx, s.vz);
+      poseBear(bear, dt, sp, !s.ground, 0, s.vy, tm, {
+        grounded: s.ground,
+        run: s.run,
+        sit: s.sit,
+        holdSide: s.holdWith ? s.holdSide : null,
+      });
+      if (s.holdWith && s.holdSide) {
+        applyHoldHands(bear, s.holdSide, tm);
+      } else if (s.emote) {
+        applyEmote(bear, s.emote, s.emoteT + age);
+      }
+    }
+
+    this._updateNameplates();
+
+    if (!this.worldChannel || !this.user) return;
+    const p = this.game.player.physics;
+    const moving = Math.hypot(p.vx, p.vz) > .15 || !p.ground || !!this.game.emotes?.id || !!this.game.holdHands?.partnerId;
+    const sig = `${this.game.terrain.mode}|${this.game.interaction?.sitting ? 1 : 0}|${this.game.emotes?.id || ''}|${this.game.holdHands?.partnerId || ''}|${this.game.save.data.fur || 0}|${this.game.save.data.acc || 0}`;
+
+    this.worldElapsed += dt;
+    this._idleElapsed += dt;
+    const changed = sig !== this._lastStateSig;
+    if (changed || (moving && this.worldElapsed >= .05) || (!moving && this._idleElapsed >= .45)) {
+      this._lastStateSig = sig;
+      this.sendWorldStateNow();
+    }
+  }
+
+  _updateNameplates() {
+    if (typeof document === 'undefined' || !document.body) return;
+    if (!this.remotePlayers.size) {
+      if (this._nameplateLayer) this._nameplateLayer.innerHTML = '';
+      return;
+    }
+    if (!this._nameplateLayer && typeof document.createElement === 'function') {
+      const layer = document.createElement('div');
+      layer.id = 'bear-nameplates';
+      layer.setAttribute?.('aria-hidden', 'true');
+      document.body.appendChild(layer);
+      this._nameplateLayer = layer;
+    }
+    if (!this._nameplateLayer) return;
+    if (!this._proj) this._proj = new THREE.Vector3();
+
+    const w = globalThis.innerWidth || 900, h = globalThis.innerHeight || 600;
+    const localMode = this.game.terrain.mode;
+    const activeIds = new Set();
+
+    for (const [uid, bear] of this.remotePlayers.entries()) {
+      const s = bear.remoteState;
+      if (!s || s.mode !== localMode || !bear.root.visible) continue;
+      this._proj.set(bear.root.position.x, bear.root.position.y + 2.95, bear.root.position.z).project(this.game.camera);
+      if (this._proj.z > 1) continue;
+      activeIds.add(uid);
+      let el = this._nameplateLayer.querySelector?.(`[data-uid="${uid}"]`);
+      if (!el && typeof document.createElement === 'function') {
+        el = document.createElement('div');
+        el.className = 'bear-nameplate';
+        el.dataset.uid = uid;
+        this._nameplateLayer.appendChild(el);
+      }
+      if (!el) continue;
+      el.textContent = `@${bear.remoteUsername || 'Bear'}`;
+      el.style.left = `${(this._proj.x * .5 + .5) * w}px`;
+      el.style.top = `${(-this._proj.y * .5 + .5) * h}px`;
+    }
+    if (this._nameplateLayer.children) {
+      for (const child of [...this._nameplateLayer.children]) {
+        if (!activeIds.has(child.dataset?.uid)) child.remove();
+      }
+    }
+  }
+
+  _removeRemotePlayer(uid) {
+    const bear = this.remotePlayers.get(uid);
+    if (!bear) return;
+    if (this.game.holdHands?.partnerId === uid) {
+      this.game.holdHands.forceRelease(`${bear.remoteUsername ? '@' + bear.remoteUsername : 'Your friend'} disconnected.`);
+    }
+    this.game.scene.remove(bear.root);
+    bear.root.traverse((obj) => {
+      if (obj.geometry && obj.geometry !== this.game.bearFactory.sphere) obj.geometry.dispose();
+      const shared = this.game.bearFactory;
+      const sharedMaterials = new Set([shared.nose, shared.eye, shared.inner, shared.cheek, shared.pad, shared.white, shared.bowMat]);
+      const materials = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
+      materials.forEach((material) => { if (!sharedMaterials.has(material)) material.dispose(); });
+    });
+    this.remotePlayers.delete(uid);
+    this._notify();
   }
 
   async leaveWorld(restore = true) {
+    if (this._reconnectTimer) { clearTimeout(this._reconnectTimer); this._reconnectTimer = null; }
+    this._reconnectAttempts = 0;
+    this.game.holdHands?.release(null, true);
     this.game.chat?.onWorldLeft();
     if (this.worldChannel && this.client) await this.client.removeChannel(this.worldChannel);
     this.worldChannel = null;
     this.worldRoomId = null;
     this.worldRole = null;
     this.worldElapsed = 0;
+    this._idleElapsed = 0;
     this._guestSpawned = false;
-    for (const bear of this.remotePlayers.values()) {
-      this.game.scene.remove(bear.root);
-      bear.root.traverse((obj) => {
-        if (obj.geometry && obj.geometry !== this.game.bearFactory.sphere) obj.geometry.dispose();
-        const shared = this.game.bearFactory;
-        const sharedMaterials = new Set([shared.nose, shared.eye, shared.inner, shared.cheek, shared.pad, shared.white, shared.bowMat]);
-        const materials = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
-        materials.forEach((material) => { if (!sharedMaterials.has(material)) material.dispose(); });
-      });
+    for (const uid of [...this.remotePlayers.keys()]) {
+      this._removeRemotePlayer(uid);
     }
-    this.remotePlayers.clear();
+    if (this._nameplateLayer) this._nameplateLayer.innerHTML = '';
     if (restore && this.returnPoint) {
       const point = this.returnPoint;
       this.returnPoint = null;
       this.game.setMode(point.mode, point);
     }
     this.joinedAsGuest = false;
+    void this._trackPresence();
   }
 
   dispose() {
     this.disposed = true;
+    if (this._reconnectTimer) { clearTimeout(this._reconnectTimer); this._reconnectTimer = null; }
+    if (this._nameplateLayer) { this._nameplateLayer.remove(); this._nameplateLayer = null; }
     if (this.socialChannel && this.client) this.client.removeChannel(this.socialChannel);
     if (this.presenceChannel && this.client) this.client.removeChannel(this.presenceChannel);
     this.socialChannel = null;
