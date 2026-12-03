@@ -10,7 +10,6 @@ const clamp01 = (v) => Math.max(0, Math.min(1, v));
 // Everything that makes the meadow feel connected and alive on top of the base world:
 // a home with a real front door linked by dirt paths to the meadow and the bridge, a
 // garden around it, pine / birch / cherry-blossom trees and berry bushes, a pond dock,
-// jumping fish and ripples. It owns its own seeded random stream so it can never
 // reshuffle the base world's layout.
 export class WorldExtras {
   constructor(game) {
@@ -49,7 +48,7 @@ export class WorldExtras {
     this._buildTrees();
     this._buildBushes();
     this._buildCampfire();
-    this._buildFishAndRipples();
+    this._buildRipples();
     this._buildSmoke();
   }
 
@@ -579,13 +578,8 @@ export class WorldExtras {
     this.colliders.push({ x: cx, z: cz, r: 1.05 });
   }
 
-  // ---- fish, ripples and chimney smoke -----------------------------------------------------
-  _buildFishAndRipples() {
-    const fishGeo = new THREE.SphereGeometry(.2, 8, 6);
-    this.fish = [0xc9d6df, 0xf0a15c, 0xd7e3e8].map((color, i) => {
-      const m = new THREE.Mesh(fishGeo, new THREE.MeshStandardMaterial({ color, roughness: .35, metalness: .2 })); m.scale.set(1.8, .7, .7); m.visible = false;
-      this._add(m); return { m, t: 2 + i * 3, age: -1, x: 0, z: 0, y: 0, dx: 0, dz: 0 };
-    });
+  // ---- water ripples and chimney smoke --------------------------------------------------
+  _buildRipples() {
     const ringGeo = new THREE.RingGeometry(.2, .27, 20);
     this.rings = [];
     for (let i = 0; i < 8; i++) {
@@ -708,35 +702,6 @@ export class WorldExtras {
       const u = r.age / 1.1;
       if (u >= 1) { r.age = -1; r.m.visible = false; continue; }
       const s = .5 + u * r.max * 2; r.m.scale.set(s, s, s); r.m.material.opacity = .5 * (1 - u);
-    }
-    // fish leap out of nearby water every few seconds
-    for (const f of this.fish) {
-      if (f.age < 0) {
-        f.t -= dt;
-        if (f.t > 0) continue;
-        f.t = 4 + this.random() * 9;
-        let x, z, y;
-        if (this.random() < .5) {
-          const base = this.life._nearestRiverIndex(ix, iz), i = Math.max(1, Math.min(this.life.riverPath.length - 2, base + Math.round((this.random() - .5) * 8)));
-          const p = this.life.riverPath[i], d = this.life._dirAt(this.life.riverPath, i), lat = (this.random() - .5) * this.life.riverWidthAt(i);
-          x = p[0] - d.dz * lat; z = p[1] + d.dx * lat; y = t.baseHeight(x, z) + .22; f.dx = d.dx; f.dz = d.dz;
-        } else { const a = this.random() * 6.28, r = 2 + this.random() * 5; x = POND.x + Math.cos(a) * r; z = POND.z + Math.sin(a) * r; y = this.pondY; f.dx = Math.cos(a + 1.57); f.dz = Math.sin(a + 1.57); }
-        if (Math.hypot(x - ix, z - iz) > 32 || t.height(x, z) - t.baseHeight(x, z) > .2) continue;
-        f.x = x; f.z = z; f.y = y; f.age = 0; f.m.visible = true;
-        const near = 1 - clamp01(Math.hypot(x - ix, z - iz) / 32);
-        this.ring(x, y + .04, z, 1.4); if (audio) audio.splash(.35 * near);
-        continue;
-      }
-      f.age += dt;
-      const u = f.age / .85;
-      if (u >= 1) {
-        f.age = -1; f.m.visible = false;
-        this.ring(f.x + f.dx * 1.1, f.y + .04, f.z + f.dz * 1.1, 1.5);
-        if (audio) audio.splash(.3 * (1 - clamp01(Math.hypot(f.x - ix, f.z - iz) / 32)));
-        continue;
-      }
-      f.m.position.set(f.x + f.dx * u * 1.1, f.y + Math.sin(Math.PI * u) * 1.0, f.z + f.dz * u * 1.1);
-      f.m.rotation.set(0, Math.atan2(f.dx, f.dz) - Math.PI / 2, Math.cos(Math.PI * u) * .9);
     }
     // chimney smoke
     const c = this.details.cabin.position;
