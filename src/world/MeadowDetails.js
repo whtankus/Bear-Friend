@@ -11,6 +11,7 @@ export class MeadowDetails {
     this.butterflies = [];
     this.ripples = [];
     this.glints = [];
+    this.fish = [];
     this.colliders = [];
     this.seed = 0x43dfe6a1;
 
@@ -19,6 +20,7 @@ export class MeadowDetails {
     this._buildRocks();
     this._buildFlowerPatches();
     this._buildPondDetails();
+    this._buildPondFish();
     this._buildForestFloor();
     this._buildCabin();
     this._buildButterflies();
@@ -642,6 +644,71 @@ export class MeadowDetails {
     }
   }
 
+  _buildPondFish() {
+    // Larger, brightly coloured fish sit visibly at the pond surface.
+    const waterY = this.terrain.height(24, -18) + 1.43;
+    const bodyGeometry = new THREE.SphereGeometry(1, 18, 12);
+    const tailGeometry = new THREE.ConeGeometry(.34, .68, 7);
+    const finGeometry = new THREE.ConeGeometry(.22, .46, 7);
+    const eyeWhiteGeometry = new THREE.SphereGeometry(.105, 10, 8);
+    const pupilGeometry = new THREE.SphereGeometry(.052, 8, 6);
+    const colors = [0xff7938, 0xffcf45, 0xf16f91];
+
+    for (let i = 0; i < 3; i++) {
+      const fish = new THREE.Group();
+      fish.name = 'pond-fish-' + i;
+      const bodyMaterial = new THREE.MeshStandardMaterial({
+        color: colors[i], emissive: colors[i], emissiveIntensity: .12,
+        roughness: .42, metalness: .02,
+      });
+      const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+      body.name = 'pond-fish-body';
+      body.scale.set(1.22, .48, .58);
+      body.castShadow = true;
+      fish.add(body);
+
+      const tail = new THREE.Mesh(tailGeometry, bodyMaterial);
+      tail.name = 'pond-fish-tail';
+      tail.rotation.z = Math.PI / 2;
+      tail.position.x = -1.16;
+      tail.scale.set(.9, .9, .9);
+      fish.add(tail);
+
+      const dorsal = new THREE.Mesh(finGeometry, bodyMaterial);
+      dorsal.name = 'pond-fish-dorsal-fin';
+      dorsal.position.set(-.05, .43, 0);
+      dorsal.rotation.z = Math.PI;
+      fish.add(dorsal);
+
+      for (const side of [-1, 1]) {
+        const pectoral = new THREE.Mesh(finGeometry, bodyMaterial);
+        pectoral.name = 'pond-fish-pectoral-fin';
+        pectoral.position.set(-.12, -.04, side * .48);
+        pectoral.rotation.set(side * .55, 0, Math.PI * .58);
+        pectoral.scale.set(.62, .72, .62);
+        fish.add(pectoral);
+
+        const eyeWhite = new THREE.Mesh(eyeWhiteGeometry, new THREE.MeshBasicMaterial({ color: 0xfff7e8 }));
+        eyeWhite.position.set(.83, .13, side * .43);
+        fish.add(eyeWhite);
+        const pupil = new THREE.Mesh(pupilGeometry, new THREE.MeshBasicMaterial({ color: 0x30251e }));
+        pupil.position.set(.88, .14, side * .49);
+        fish.add(pupil);
+      }
+
+      const angle = i * Math.PI * 2 / 3 + .35;
+      const radius = 3.2 + (i % 2) * 1.25;
+      const baseX = 24 + Math.cos(angle) * radius;
+      const baseZ = -18 + Math.sin(angle) * radius * .62;
+      fish.userData = { baseX, baseZ, waterY, angle, phase: i * .37, tail };
+      fish.position.set(baseX, waterY + .52, baseZ);
+      fish.rotation.y = angle + Math.PI / 2;
+      fish.renderOrder = 2;
+      this._add(fish);
+      this.fish.push(fish);
+    }
+  }
+
   update(dt, time) {
     this.ripples.forEach((ring, i) => {
       const phase = (time * .14 + i / this.ripples.length) % 1;
@@ -652,6 +719,19 @@ export class MeadowDetails {
     this.glints.forEach((glint, i) => {
       glint.material.opacity = .09 + .07 * (.5 + .5 * Math.sin(time * 1.3 + i));
       glint.position.x += Math.sin(time * .4 + i) * dt * .025;
+    });
+    this.fish.forEach((fish) => {
+      const u = fish.userData;
+      const cycle = (time * .22 + u.phase) % 1;
+      const leap = cycle > .72 && cycle < .98
+        ? Math.sin(((cycle - .72) / .26) * Math.PI) : 0;
+      const swim = time * .42 + u.angle;
+      fish.position.x = u.baseX + Math.sin(swim) * .42;
+      fish.position.z = u.baseZ + Math.cos(swim * .83) * .28;
+      fish.position.y = u.waterY + .12 + leap * 1.35;
+      fish.rotation.y = Math.atan2(Math.cos(swim) * .42, -Math.sin(swim * .83) * .23);
+      fish.rotation.z = leap * .72;
+      u.tail.rotation.x = Math.sin(time * 8 + u.phase * 9) * .34;
     });
     this.butterflies.forEach((group) => {
       const phase = group.userData.phase;
