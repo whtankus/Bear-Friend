@@ -44,10 +44,11 @@ export class InteractionManager {
       if (d <= maxD) candidates.push({ id, label, icon, x, z, d, data });
     };
 
-    const mp = g.companionBear.root.position;
-    push('companion', this._hasBerries() ? 'Give berry to Mochi' : 'Pet Mochi', this._hasBerries() ? '🍓' : '💗', mp.x, mp.z, 2.7);
     const bp = g.bunny.group.position;
     push('bunny', this._hasBerries() ? 'Give berry to Bunny' : 'Pet Bunny', this._hasBerries() ? '🍓' : '🐰', bp.x, bp.z, 2.6);
+
+    const holdPrompt = g.holdHands?.findPrompt();
+    if (holdPrompt) candidates.push(holdPrompt);
 
     if (mode === 'room') {
       const r = g.room;
@@ -129,28 +130,9 @@ export class InteractionManager {
       return true;
     }
 
-    if (target.id === 'companion') {
-      const fed = this._hasBerries();
-      if (fed) {
-        Q.berries = Math.max(0, (Q.berries || 0) - 1);
-        g.companion.greet('feed', 2.0);
-      } else {
-        g.companion.greet('hug', 1.8);
-      }
-      g.audio.pet();
-      const pos = g.companionBear.root.position;
-      if (g.particles) g.particles.burst(pos.x, pos.y + 1.8, pos.z, 0xff8fb5, 10, 2.4, 4, 1);
-      g.hud.floatUp(fed ? '🍓💗' : '💗', 0, pos);
-      g.quests.addBond(fed ? 5 : 2);
-      g.quests.track('pet');
-      if (this._petCd <= 0) {
-        this._petCd = 8;
-        g.quests.gain(fed ? 3 : 2);
-      }
-      g.save.save();
-      g.hud.refresh();
-      return true;
-    }
+    if (target.id === 'hold-accept') return !!g.holdHands?.acceptIncoming();
+    if (target.id === 'hold-release') { g.holdHands?.release('Let go of hands'); return true; }
+    if (target.id === 'hold-request' && target.data) return !!g.holdHands?.request(target.data.uid, target.data.username);
 
     if (target.id === 'bunny') {
       const fed = this._hasBerries();

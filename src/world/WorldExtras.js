@@ -45,8 +45,11 @@ export class WorldExtras {
     this._clearBuildAreas();
     this._buildCabinGarden();
     this._buildDock();
+    this._buildPondStoneSeat();
+    this._buildNewLandmarks();
     this._buildTrees();
     this._buildBushes();
+    this._buildForestFloorDetails();
     this._buildCampfire();
     this._buildFishAndRipples();
     this._buildSmoke();
@@ -108,6 +111,11 @@ export class WorldExtras {
     const dir = [south[0] - b.x, south[1] - b.z], dl = Math.hypot(dir[0], dir[1]) || 1;
     this._ribbon([[2, 1], [.5, -7], [(north[0] + 1) / 2, (north[1] - 9) / 2], north], 1.3, 'path-trail-to-bridge');
     this._ribbon([south, [south[0] + dir[0] / dl * 5 + 1.5, south[1] + dir[1] / dl * 5], [8, -40], [14, -48]], 1.3, 'path-bridge-to-woods');
+    // Expanded paths to new explorable clearings and landmarks
+    this._ribbon([[14, -48], [38, -56], [62, -68], [82, -78], [96, -86]], 1.15, 'path-woods-to-shrine');
+    this._ribbon([[-46, -34], [-62, -48], [-78, -68], [-92, -88]], 1.05, 'path-stones-to-glade');
+    this._ribbon([[-54, 46], [-72, 52], [-90, 58], [-108, 62]], 1.05, 'path-home-to-hollow');
+    this._ribbon([[36, 18], [58, 34], [78, 54], [92, 66], [102, 72]], 1.15, 'path-meadow-to-lookout');
   }
 
   // Remove base-world trees and rocks that would sit on the home, bridge, campfire or new paths.
@@ -252,12 +260,184 @@ export class WorldExtras {
     reeds.name = 'pond-reeds'; reeds.instanceMatrix.needsUpdate = true; this._add(reeds);
   }
 
+  // ---- natural two-place stone seat beside the pond -----------------------------------
+  _buildPondStoneSeat() {
+    const x = 25.2, z = -29.1, ground = this.terrain.height(x, z);
+    const group = new THREE.Group();
+    group.name = 'pond-double-stone-seat';
+    group.position.set(x, ground, z);
+    const stone = new THREE.MeshStandardMaterial({ color: 0x8b9180, roughness: .98, flatShading: true });
+    const worn = new THREE.MeshStandardMaterial({ color: 0xa4a58f, roughness: 1, flatShading: true });
+    const moss = new THREE.MeshStandardMaterial({ color: 0x647d55, roughness: 1 });
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(4.25, .48, 1.05), stone);
+    slab.position.set(0, .52, 0); slab.castShadow = slab.receiveShadow = true; group.add(slab);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(4.25, 1.12, .34), worn);
+    back.position.set(0, 1.22, -.39); back.rotation.x = -.08; back.castShadow = true; group.add(back);
+    for (const sx of [-1.72, 1.72]) {
+      const support = new THREE.Mesh(new THREE.BoxGeometry(.62, .78, .92), stone);
+      support.position.set(sx, .39, .02); support.castShadow = support.receiveShadow = true; group.add(support);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(.72, .12, 1.02), worn);
+      cap.position.set(sx, .82, .02); group.add(cap);
+    }
+    for (let i = 0; i < 5; i++) {
+      const patch = new THREE.Mesh(new THREE.SphereGeometry(.13 + (i % 2) * .04, 7, 5), moss);
+      patch.scale.set(1.6, .22, .75);
+      patch.position.set(-1.55 + i * .76, .78, .48 + Math.sin(i * 1.7) * .12);
+      group.add(patch);
+    }
+    this._add(group);
+    // Two bear-sized sitting positions fit along the same broad stone slab.
+    this.seats.push({ id: 'pond-stone-seat', label: 'Stone Pond Seat', x, y: ground + .77, z: z + .1, face: Math.PI });
+  }
+
+  // ---- new explorable clearings and landmarks ------------------------------------------
+  _buildNewLandmarks() {
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x7d8476, roughness: .96, flatShading: true });
+    const mossMat = new THREE.MeshStandardMaterial({ color: 0x567349, roughness: .98 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x7d5338, roughness: .94 });
+    this.glowMushroomMat = new THREE.MeshStandardMaterial({
+      color: 0x8ef2d8, emissive: 0x3bd4b4, emissiveIntensity: .35, roughness: .45,
+    });
+    const addMesh = (parent, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
+      m.castShadow = true; m.receiveShadow = true;
+      parent.add(m);
+      return m;
+    };
+    const addLanternPost = (parent, x, z) => {
+      const y = this.terrain.baseHeight(x, z);
+      addMesh(parent, new THREE.CylinderGeometry(.09, .13, 2.2, 7), woodMat, x, y + 1.0, z);
+      addMesh(parent, new THREE.BoxGeometry(.45, .1, .12), woodMat, x + .18, y + 2.02, z);
+      addMesh(parent, new THREE.BoxGeometry(.26, .34, .26), this.lanternMaterial, x + .34, y + 1.8, z);
+      this.colliders.push({ x, z, r: .25 });
+    };
+
+    // 1. Moonlit Fern Glade (-92, -88): mossy stone circle, stone lantern, log bench
+    const glade = new THREE.Group();
+    glade.name = 'landmark-fern-glade';
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const sx = -92 + Math.cos(a) * 5.2, sz = -88 + Math.sin(a) * 5.2;
+      const sy = this.terrain.baseHeight(sx, sz);
+      const rock = addMesh(glade, new THREE.IcosahedronGeometry(.62 + (i % 2) * .18, 0), i % 2 ? stoneMat : mossMat, sx, sy + .22, sz, 0, a, 0);
+      rock.scale.set(1.2, .75, 1);
+      this.colliders.push({ x: sx, z: sz, r: .65 });
+    }
+    const gy = this.terrain.baseHeight(-92, -88);
+    const log = addMesh(glade, new THREE.CylinderGeometry(.32, .35, 3.0, 8), woodMat, -92, gy + .28, -91.2, 0, 0, Math.PI / 2);
+    log.castShadow = true;
+    this.seats.push({ id: 'glade-log', label: 'Mossy Glade Log', x: -92, y: gy + .6, z: -91.1, face: 0 });
+    this.colliders.push({ x: -92, z: -91.2, r: .7 });
+    addLanternPost(glade, -88.2, -85.5);
+    this._add(glade);
+
+    // 2. Starlight Shrine (96, -86): stone wishing well with roof, glowing rim & bench
+    const shrine = new THREE.Group();
+    shrine.name = 'landmark-starlight-shrine';
+    const sy = this.terrain.baseHeight(96, -86);
+    addMesh(shrine, new THREE.CylinderGeometry(1.55, 1.7, .95, 12), stoneMat, 96, sy + .45, -86);
+    addMesh(shrine, new THREE.CylinderGeometry(1.2, 1.2, .2, 12), new THREE.MeshStandardMaterial({ color: 0x3b7d9e, roughness: .18, metalness: .2 }), 96, sy + .82, -86);
+    addMesh(shrine, new THREE.TorusGeometry(1.42, .08, 6, 16), this.glowMushroomMat, 96, sy + .95, -86, Math.PI / 2);
+    for (const dx of [-1.25, 1.25]) addMesh(shrine, new THREE.CylinderGeometry(.1, .12, 2.3, 7), woodMat, 96 + dx, sy + 1.9, -86);
+    addMesh(shrine, new THREE.ConeGeometry(2.1, 1.15, 4), woodMat, 96, sy + 3.4, -86, 0, Math.PI / 4);
+    addMesh(shrine, new THREE.SphereGeometry(.18, 8, 6), this.lanternMaterial, 96, sy + 2.5, -86);
+    this.colliders.push({ x: 96, z: -86, r: 1.75 });
+    addMesh(shrine, new THREE.BoxGeometry(2.6, .42, .85), stoneMat, 96, sy + .35, -82.2);
+    this.seats.push({ id: 'shrine-bench', label: 'Shrine Stone Bench', x: 96, y: sy + .58, z: -82.2, face: Math.PI });
+    this.colliders.push({ x: 96, z: -82.2, r: .7 });
+    this._add(shrine);
+
+    // 3. Lavender Lookout (102, 72): hill overlook bench & lantern
+    const lookout = new THREE.Group();
+    lookout.name = 'landmark-lavender-lookout';
+    const ly = this.terrain.baseHeight(102, 72);
+    addMesh(lookout, new THREE.BoxGeometry(2.8, .36, .88), woodMat, 102, ly + .45, 72, 0, -.65, 0);
+    this.seats.push({ id: 'lookout-bench', label: 'Lookout Bench', x: 102, y: ly + .66, z: 72, face: -Math.PI * .72 });
+    this.colliders.push({ x: 102, z: 72, r: .8 });
+    addLanternPost(lookout, 104.8, 70.2);
+    this._add(lookout);
+
+    // 4. Secret Willow Hollow (-108, 62): quiet bench, lantern & willow
+    const hollow = new THREE.Group();
+    hollow.name = 'landmark-willow-hollow';
+    const hy = this.terrain.baseHeight(-108, 62);
+    addMesh(hollow, new THREE.BoxGeometry(2.6, .36, .85), woodMat, -108, hy + .45, 62, 0, .4, 0);
+    this.seats.push({ id: 'hollow-bench', label: 'Willow Hollow Bench', x: -108, y: hy + .66, z: 62, face: .4 });
+    this.colliders.push({ x: -108, z: 62, r: .8 });
+    addLanternPost(hollow, -105.2, 64.5);
+    this._add(hollow);
+  }
+
+  _buildForestFloorDetails() {
+    const dummy = new THREE.Object3D(), col = new THREE.Color();
+    const uT = this.environment.timeUniform;
+    // Swaying forest ferns in Whispering Woods and outer glades
+    const fernMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .88, side: THREE.DoubleSide });
+    addSway(fernMat, uT, .1, '1.4', 0);
+    const fn = 220;
+    const ferns = this._mesh(new THREE.ConeGeometry(.42, .65, 5), fernMat, fn, 'forest-ferns', false);
+    for (let i = 0; i < fn; i++) {
+      let x, z;
+      if (i < 55) {
+        const a = this.random() * 6.28, r = 3 + this.random() * 14;
+        x = -92 + Math.cos(a) * r; z = -88 + Math.sin(a) * r;
+      } else {
+        x = (this.random() - .5) * 260;
+        z = -28 - this.random() * 108;
+      }
+      if (this.life.riverQuery(x, z).edge < 2.2 || this._pathDist(x, z) < 1.8) {
+        dummy.position.set(0, -50, 0); dummy.scale.setScalar(0);
+      } else {
+        const s = .75 + this.random() * .85;
+        dummy.position.set(x, this.terrain.baseHeight(x, z) + .24 * s, z);
+        dummy.rotation.set(.15, this.random() * 6.28, .12);
+        dummy.scale.set(s * 1.15, s, s * 1.15);
+      }
+      dummy.updateMatrix();
+      ferns.setMatrixAt(i, dummy.matrix);
+      ferns.setColorAt(i, col.setHSL(.30 + this.random() * .05, .45, .24 + this.random() * .1));
+    }
+    ferns.instanceMatrix.needsUpdate = true;
+    if (ferns.instanceColor) ferns.instanceColor.needsUpdate = true;
+
+    // Glowing twilight mushrooms near Whispering Woods, Fern Glade, and Shrine
+    const mn = 90;
+    const caps = this._mesh(new THREE.SphereGeometry(.16, 8, 6), this.glowMushroomMat, mn, 'glowing-mushrooms', false);
+    for (let i = 0; i < mn; i++) {
+      let x, z;
+      if (i < 35) {
+        const a = this.random() * 6.28, r = 2 + this.random() * 10;
+        x = -92 + Math.cos(a) * r; z = -88 + Math.sin(a) * r;
+      } else if (i < 60) {
+        const a = this.random() * 6.28, r = 3 + this.random() * 10;
+        x = 96 + Math.cos(a) * r; z = -86 + Math.sin(a) * r;
+      } else {
+        x = (this.random() - .5) * 200;
+        z = -34 - this.random() * 85;
+      }
+      if (this.life.riverQuery(x, z).edge < 2.0 || this._pathDist(x, z) < 1.6) {
+        dummy.position.set(0, -50, 0); dummy.scale.setScalar(0);
+      } else {
+        const s = .6 + this.random() * .8;
+        dummy.position.set(x, this.terrain.baseHeight(x, z) + .12 * s, z);
+        dummy.rotation.set(0, this.random() * 6.28, 0);
+        dummy.scale.set(s, s * .68, s);
+      }
+      dummy.updateMatrix();
+      caps.setMatrixAt(i, dummy.matrix);
+    }
+    caps.instanceMatrix.needsUpdate = true;
+  }
+
   // ---- trees ---------------------------------------------------------------------------
   _accept(x, z, treeGap) {
-    if (Math.abs(x) > 93 || Math.abs(z) > 93) return false;
+    if (Math.abs(x) > 140 || Math.abs(z) > 140) return false;
     if (Math.hypot(x, z) < 14 || Math.hypot(x - POND.x, z - POND.z) < 14) return false;
     if (Math.hypot(x - CABIN.x, z - CABIN.z) < 16) return false;
     if (Math.hypot(x - CAMPFIRE.x, z - CAMPFIRE.z) < 7) return false;
+    if (Math.hypot(x + 92, z + 88) < 11 || Math.hypot(x - 96, z + 86) < 11) return false;
+    if (Math.hypot(x - 102, z - 72) < 10 || Math.hypot(x + 108, z - 62) < 11) return false;
     if (SMALL_PONDS.some((p) => Math.hypot(x - p.x, z - p.z) < 9)) return false;
     const b = this.life.bridgeInfo;
     if (Math.hypot(x - b.x, z - b.z) < 10) return false;
@@ -271,7 +451,7 @@ export class WorldExtras {
   _spots(count, gap) {
     const out = [];
     for (let i = 0, tries = 0; i < count && tries < count * 60; tries++) {
-      const x = (this.random() - .5) * 184, z = (this.random() - .5) * 184;
+      const x = (this.random() - .5) * 280, z = (this.random() - .5) * 280;
       if (!this._accept(x, z, gap)) continue;
       this.placed.push([x, z]); out.push({ x, z }); i++;
     }
@@ -301,7 +481,7 @@ export class WorldExtras {
     birchBarkTex.wrapS = birchBarkTex.wrapT = THREE.RepeatWrapping; birchBarkTex.repeat.set(1, 3);
 
     // pines: four layered drooping boughs on a bark trunk (rooted deep into terrain)
-    const pines = this._spots(46, 3.2), pn = pines.length;
+    const pines = this._spots(96, 3.2), pn = pines.length;
     const pTrunk = this._mesh(new THREE.CylinderGeometry(.14, .30, 2.45, 7), new THREE.MeshStandardMaterial({ color: 0x7a5a42, map: env.barkTexture || null, roughness: .96 }), pn, 'pine-trunks');
     const pm = leafMat(), cones = [0, 1, 2, 3].map((k) => this._mesh(new THREE.ConeGeometry(1.3, 1.55, 8), pm, pn, 'pine-cones-' + k));
     pines.forEach((p, i) => {
@@ -318,7 +498,7 @@ export class WorldExtras {
     finish(pTrunk, ...cones);
 
     // birches: pale lenticel trunks with airy golden-green crowns (rooted deep into terrain)
-    const birches = this._spots(26, 3), bn = birches.length;
+    const birches = this._spots(50, 3), bn = birches.length;
     const bTrunk = this._mesh(new THREE.CylinderGeometry(.09, .18, 3.9, 7), new THREE.MeshStandardMaterial({ color: 0xffffff, map: birchBarkTex, roughness: .9 }), bn, 'birch-trunks');
     const bm = leafMat(), crowns = [0, 1, 2, 3].map((k) => this._mesh(new THREE.IcosahedronGeometry(.95, 1), bm, bn, 'birch-crown-' + k));
     birches.forEach((p, i) => {
@@ -381,14 +561,14 @@ export class WorldExtras {
     });
     finish(wTrunk, wCrown, wFronds);
 
-    // Horizon perimeter forest ring framing the entire sanctuary valley
+    // Horizon perimeter forest ring framing the entire expanded sanctuary valley
     const rimSpots = [];
-    for (let i = 0; i < 88; i++) {
-      const a = (i / 88) * Math.PI * 2 + (this.random() - .5) * .05;
-      const rad = 99 + this.random() * 14;
-      const rx = Math.max(-114, Math.min(114, Math.cos(a) * rad * 1.15));
-      const rz = Math.max(-114, Math.min(114, Math.sin(a) * rad * 1.15));
-      rimSpots.push({ x: rx, z: rz, s: 1.4 + this.random() * 1.1 });
+    for (let i = 0; i < 120; i++) {
+      const a = (i / 120) * Math.PI * 2 + (this.random() - .5) * .05;
+      const rad = 146 + this.random() * 18;
+      const rx = Math.max(-164, Math.min(164, Math.cos(a) * rad * 1.12));
+      const rz = Math.max(-164, Math.min(164, Math.sin(a) * rad * 1.12));
+      rimSpots.push({ x: rx, z: rz, s: 1.5 + this.random() * 1.2 });
     }
     const rTrunk = this._mesh(new THREE.CylinderGeometry(.2, .38, 2.8, 6), pTrunk.material, rimSpots.length, 'rim-trunks', false);
     const rCone1 = this._mesh(new THREE.ConeGeometry(1.5, 2.4, 7), pm, rimSpots.length, 'rim-cones-1', false);
@@ -405,7 +585,7 @@ export class WorldExtras {
   }
 
   _buildBushes() {
-    const n = 90, dummy = new THREE.Object3D(), col = new THREE.Color();
+    const n = 135, dummy = new THREE.Object3D(), col = new THREE.Color();
     const bushMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .94, flatShading: true });
     addSway(bushMat, this.environment.timeUniform, .04, '1.2', .4);
     const bushes = this._mesh(new THREE.IcosahedronGeometry(.66, 1), bushMat, n * 3, 'meadow-bushes');
@@ -415,7 +595,7 @@ export class WorldExtras {
     let bi = 0, fi = 0;
     const flowerCols = [0xff9ec4, 0xd8c4f5, 0xfff0a6, 0xffffff];
     for (let i = 0, tries = 0; i < n && tries < n * 40; tries++) {
-      const x = (this.random() - .5) * 184, z = (this.random() - .5) * 184;
+      const x = (this.random() - .5) * 272, z = (this.random() - .5) * 272;
       if (Math.hypot(x, z) < 9 || Math.hypot(x - POND.x, z - POND.z) < 11 || this.life.riverQuery(x, z).edge < 1.8 || this._pathDist(x, z) < 2 || this.details._pathDistance(x, z) < 2) continue;
       if (Math.hypot(x - CABIN.x, z - CABIN.z) < 9 || Math.hypot(x - CAMPFIRE.x, z - CAMPFIRE.z) < 6.5 || Math.hypot(x - this.life.bridgeInfo.x, z - this.life.bridgeInfo.z) < 8) continue;
       const s = .7 + this.random() * .7, y = this.terrain.baseHeight(x, z), rot = this.random() * 6;
@@ -608,6 +788,10 @@ export class WorldExtras {
     if (Math.hypot(x - b.x, z - b.z) < 9) return '🌉 Timber Bridge';
     if (Math.hypot(x - 19, z - POND.z) < 9.5) return '🪷 Pond Dock';
     if (Math.hypot(x + 46, z + 30) < 9) return '🪨 Stepping Stones';
+    if (Math.hypot(x + 92, z + 88) < 14) return '🌿 Moonlit Fern Glade';
+    if (Math.hypot(x - 96, z + 86) < 14) return '🌠 Starlight Shrine';
+    if (Math.hypot(x - 102, z - 72) < 14) return '🪻 Lavender Lookout';
+    if (Math.hypot(x + 108, z - 62) < 14) return '🪵 Secret Willow Hollow';
     if (z < -36) return '🌲 Whispering Woods';
     return '🌸 Sunlit Meadow';
   }
@@ -625,9 +809,10 @@ export class WorldExtras {
   update(dt, tm, night, ix, iy, iz, moving) {
     const audio = this.game.audio, t = this.terrain;
     this.water = this.waterKind(ix, iz);
-    // lanterns glow brighter as it gets dark
+    // lanterns & twilight mushrooms glow brighter as it gets dark
     const glow = .3 + 1.5 * night;
     this.lanternMaterial.emissiveIntensity = glow;
+    if (this.glowMushroomMat) this.glowMushroomMat.emissiveIntensity = .25 + 1.35 * night;
     if (this.life.lanternMaterial) this.life.lanternMaterial.emissiveIntensity = glow;
     // campfire flicker, embers and berry bush respawn
     if (this.flames) {

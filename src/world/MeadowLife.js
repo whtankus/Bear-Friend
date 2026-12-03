@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RIVER_ANCHORS } from './Terrain.js';
 
 // Ambient meadow life: a winding river, pond inlet, timber bridge, woodland animals,
 // frogs, soaring swallows, dragonflies, bees, and moths.
@@ -11,7 +12,7 @@ export class MeadowLife {
   random() { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0; return this.seed / 4294967296; }
   add(object) { this.scene.add(object); this.objects.push(object); return object; }
   _river() {
-    const anchors = [[-88,-35],[-64,-27],[-42,-31],[-19,-21],[4,-24],[27,-14],[51,-18],[76,-7],[96,1]];
+    const anchors = RIVER_ANCHORS;
     const catmull = (p0,p1,p2,p3,t) => .5 * (2*p1 + (-p0+p2)*t + (2*p0-5*p1+4*p2-p3)*t*t + (-p0+3*p1-3*p2+p3)*t*t*t);
     const path = [];
     for (let i=0;i<anchors.length-1;i++) {
@@ -120,14 +121,24 @@ export class MeadowLife {
     const banks=this.add(new THREE.Mesh(bankGeo,new THREE.MeshStandardMaterial({color:0xa39c76,roughness:.98,side:THREE.DoubleSide})));
     banks.name='meadow-river-natural-banks';banks.receiveShadow=true;
 
-    // Gentle inlet stream linking the river near (26, -14.5) into the main pond (24, -18).
-    const inletPts = [[26.5, -14.5], [25.6, -15.6], [24.7, -16.8]];
+    // A broad, curved inlet starts on the actual river ribbon and fans into the
+    // pond. Its first section matches the river width, avoiding the old visible gap.
+    const inletStart = this._nearestRiverIndex(27, -14);
+    const inletPts = [
+      path[inletStart],
+      [26.25, -15.15],
+      [25.25, -16.35],
+      [24.15, -17.35],
+    ];
+    const inletWidths = [widthAt(inletStart) * .98, 2.45, 2.72, 3.05];
     const iv = [], iu = [], ii = [];
     for (let i = 0; i < inletPts.length; i++) {
-      const p = inletPts[i], w = 1.1 + i * .22;
-      const iy = pondWaterY - .02;
-      iv.push(p[0] - w, iy, p[1], p[0] + w, iy, p[1]);
-      iu.push(0, i * .5, 1, i * .5);
+      const p = inletPts[i], a = inletPts[Math.max(0, i - 1)], b = inletPts[Math.min(inletPts.length - 1, i + 1)];
+      const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
+      const nx = -dz / len, nz = dx / len, w = inletWidths[i];
+      const iy = pondWaterY - .018;
+      iv.push(p[0] - nx * w, iy, p[1] - nz * w, p[0] + nx * w, iy, p[1] + nz * w);
+      iu.push(0, i * .45, 1, i * .45);
       if (i < inletPts.length - 1) { const q = i * 2; ii.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
     }
     const inletGeo = new THREE.BufferGeometry();
@@ -180,7 +191,7 @@ export class MeadowLife {
   _bridge(path, widthAt) {
     const idx = this._nearestRiverIndex(3, -23), c = path[idx], d = this._dirAt(path, idx);
     const nx = -d.dz, nz = d.dx;                                // bridge axis crosses the river
-    const half = widthAt(idx) + 3.6, base = this.riverWaterY[idx] - .02, hw = 1.5;
+    const half = widthAt(idx) + 3.9, base = this.riverWaterY[idx] - .02, hw = 1.7;
     const top = (s) => base + .45 + .95 * (1 - (s / half) * (s / half));
     this.bridgeInfo = { x: c[0], z: c[1], nx, nz, dx: d.dx, dz: d.dz, half, base, top };
     this.surfaces.push({ kind: 'wood', fn: (x, z) => {
@@ -205,6 +216,16 @@ export class MeadowLife {
       const s = -half + (i + .5) * (half * 2 / steps), t = top(s);
       put(plankGeo, woods[i % 3], 0, t - .15, s, -slope(s));
       for (const side of [-1, 1]) put(beamGeo, dark, side * 1.15, t - .38, s, -slope(s), false);
+    }
+    // Heavy cross-beams and diagonal braces make the bridge read as a solid
+    // hand-built structure rather than a row of floating planks.
+    for (let s = -half + .35; s <= half - .25; s += 1.9) {
+      put(beamGeo, dark, 0, top(s) - .43, s, 0, true).scale.set(1.45, 1, 1.35);
+      for (const side of [-1, 1]) {
+        const brace = put(new THREE.BoxGeometry(.13, .13, .95), woods[2],
+          side * .92, top(s) - .53, s, side * -.28, true);
+        brace.rotation.y = side * .12;
+      }
     }
     for (let s = -half + .5; s <= half - .45; s += .95) {
       for (const side of [-1, 1]) {

@@ -13,15 +13,17 @@ import { DayNightCycle } from '../world/DayNightCycle.js';
 import { WorldExtras } from '../world/WorldExtras.js';
 import { BearFactory, applyBearAccessory, applyBearColor } from '../characters/Bear.js';
 import { Bunny } from '../characters/Bunny.js';
-import { CompanionController } from '../characters/CompanionController.js';
 import { MemorySpark } from '../characters/MemorySpark.js';
 import { Player } from '../player/Player.js';
 import { PlayerInput } from '../player/PlayerInput.js';
 import { CameraController } from '../camera/CameraController.js';
 import { AudioManager } from '../systems/AudioManager.js';
 import { SaveManager } from '../systems/SaveManager.js';
+import { OnlineService } from '../services/OnlineService.js';
 import { QuestManager } from '../systems/QuestManager.js';
 import { CollectibleManager } from '../systems/CollectibleManager.js';
+import { ChatSystem } from '../features/chat/ChatSystem.js';
+import { HoldHandsSystem } from '../features/multiplayer/HoldHandsSystem.js';
 import { ParticleSystem } from '../systems/ParticleSystem.js';
 import { InteractionManager } from '../systems/InteractionManager.js';
 import { Emotes } from '../interactions/Emotes.js';
@@ -38,8 +40,9 @@ const WORLD_SEED = 7;
 // collaborators from it lazily, so construction order only matters where it
 // feeds the seeded RNG (see the notes below).
 export class Game {
-  constructor({ onFatalError } = {}) {
+  constructor({ onFatalError, onlineClient } = {}) {
     this.onFatalError = onFatalError;
+    this.onlineClient = onlineClient || null;
     this.disposer = new Disposer();
     this._disposed = false;
     try {
@@ -64,8 +67,8 @@ export class Game {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(SKY);
-    this.scene.fog = new THREE.FogExp2(SKY, .009);
-    this.camera = new THREE.PerspectiveCamera(55, 1, .1, 400);
+    this.scene.fog = new THREE.FogExp2(SKY, .0105);
+    this.camera = new THREE.PerspectiveCamera(55, 1, .1, 520);
     this.lights = createLighting(this.scene);
 
     // world
@@ -85,9 +88,6 @@ export class Game {
     this.shared = createShared();
     this.bearFactory = new BearFactory(this.scene, this.shared);
     this.playerBear = this.bearFactory.makeBear(0xa1704a, 0xdcb78f, false, 0, 0x7e5236);
-    this.companionBear = this.bearFactory.makeBear(0xfff3e4, 0xf3e3d0, true, 1.7, 0xdcc9b4);
-    this.companion = new CompanionController(this.companionBear, this.terrain);
-    this.companion.reset();
     this.bunny = new Bunny(this.scene, this.bearFactory, this.terrain, this.rng);
 
     this.petals = new Petals(this.scene, this.rng, this.terrain);
@@ -114,6 +114,9 @@ export class Game {
     // systems and UI
     this.audio = new AudioManager({ disposer: this.disposer, rng: this.rng });
     this.save = new SaveManager();
+    this.online = new OnlineService(this, this.onlineClient);
+    this.chat = new ChatSystem(this);
+    this.holdHands = new HoldHandsSystem(this);
     this.quests = new QuestManager(this);
     this.emotes = new Emotes(this);
     this.menus = new Menus(this);
@@ -153,6 +156,7 @@ export class Game {
   // the room spawns just inside its door.
   setMode(mode, spawn) {
     if (this.interaction) this.interaction.standUp();
+    if (this.holdHands) this.holdHands.release(null);
     const P = this.player.physics;
     const sp = spawn || (mode === 'room' ? { x: 0, z: 5, face: Math.PI } : this.extras.spawn);
     this.terrain.mode = mode;
@@ -167,7 +171,6 @@ export class Game {
     this.scene.fog.density = mode === 'room' ? .0045 : .0085;
     P.resetTo(sp.x, sp.z);
     P.face = P.pf = sp.face;
-    this.companion.reset(sp.x - 2.5, sp.z + 2.5);
     this.bunny.reset(sp.x + 3, sp.z + 3);
     this.cameraRig.lookBehind(sp.face);
     this.cameraRig.snapTo(P.x, P.y, P.z);
@@ -216,13 +219,15 @@ export class Game {
   _frame(dt, alpha, tm) {
     const terrain = this.terrain, P = this.player.physics, mode = terrain.mode;
     this.player.update(dt, alpha, tm);
+    if (this.holdHands) this.holdHands.update(dt);
+    if (this.online) this.online.update(dt, tm);
+    if (this.chat) this.chat.update(dt);
     const { ix, iy, iz } = this.player;
     const bx = terrain.boundX, bz = terrain.boundZ;
     const sitting = !!(this.interaction && this.interaction.sitting);
     const sp = Math.hypot(P.vx, P.vz);
     const sprinting = !sitting && this.player._axes.run && sp > 5.4;
 
-    this.companion.update(dt, tm, ix, iz, P.face, bx, bz, this.emotes, sitting);
     this.bunny.update(dt, ix, iz, bx, bz);
     this.petals.update(dt, tm, ix, iz);
     this.collectibles.update(tm, dt);
@@ -268,6 +273,8 @@ export class Game {
     if (this._disposed) return;
     this._disposed = true;
     if (this.loop) this.loop.dispose();
+    if (this.chat) this.chat.dispose();
+    if (this.online) this.online.dispose();
     this.disposer.dispose();
     if (this.scene) {
       this.scene.traverse((obj) => {

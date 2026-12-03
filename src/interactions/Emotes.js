@@ -15,17 +15,13 @@ const FLOATERS = {
   peekaboo: ['🙈', '👀'], feed: ['🍓', '😋'], sleep: ['💤', '💤', '💤'],
 };
 
-// Emote state, the emote tray, clicking bears in 3D to greet/pet, and
-// applying the active emote to the player and (slightly delayed) companion bear.
+// Emote state, the emote tray, and applying the active emote to the player bear.
 export class Emotes {
   constructor(game) {
     this.game = game;
     this.id = null;   // active emote
     this.t = 0;
     this.dur = 2.4;
-    this.pairId = null;
-    this.pairT = 0;
-    this.selectedBear = 'player';
     this._raycaster = null;
     this._pointer = null;
     this._down = null;
@@ -50,17 +46,10 @@ export class Emotes {
     const rect = this.canvas.getBoundingClientRect();
     this._pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
     this._raycaster.setFromCamera(this._pointer, this.game.camera);
-    const roots = [this.game.playerBear.root, this.game.companionBear.root];
-    const hits = this._raycaster.intersectObjects(roots, true);
+    const root = this.game.playerBear.root;
+    const hits = this._raycaster.intersectObjects([root], true);
     if (!hits.length) return;
-    let node = hits[0].object;
-    while (node.parent && node !== roots[0] && node !== roots[1]) node = node.parent;
-    this.selectedBear = node === roots[1] ? 'companion' : 'player';
-    if (this.selectedBear === 'companion' && this.game.interaction) {
-      this.game.interaction.interact('companion');
-    } else {
-      this.play(this.id === 'wave' ? 'dance' : 'wave');
-    }
+    this.play(this.id === 'wave' ? 'dance' : 'wave');
   }
 
   toggleTray() {
@@ -73,8 +62,6 @@ export class Emotes {
     if (id === 'dance' && g.interaction && g.interaction.sitting) g.interaction.standUp();
     this.id = id;
     this.t = 0;
-    this.pairId = id;
-    this.pairT = 0;
     this.dur = id === 'sleep' ? 4 : 2.4;
     g.audio.notes(d[3], .12, .05);
     (FLOATERS[id] || [d[1]]).forEach((e, i) => g.disposer.timeout(() => g.hud.floatUp(e, (i - 1) * 26), i * 220));
@@ -87,11 +74,9 @@ export class Emotes {
   updatePlayer(dt, bear, speed, air) {
     if (!this.id) return;
     this.t += dt;
-    this.pairT += dt;
-    if (this.t > this.dur || speed > 1.5 || air) { this.id = null; this.pairId = null; }
+    if (this.t > this.dur || speed > 1.5 || air) { this.id = null; }
     else {
       applyEmote(bear, this.id, this.t);
-      if (this.pairId && this.game.companionBear) applyEmote(this.game.companionBear, this.pairId, this.pairT + .12);
     }
   }
 
