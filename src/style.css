@@ -295,7 +295,19 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--sky);font-family
 
 
 /* Sky-inspired speech bubbles and compact in-world friend chat. */
-#chat-bubbles{position:fixed;inset:0;z-index:7;pointer-events:none;overflow:hidden}
+#chat-bubbles,#bear-nameplates{position:fixed;inset:0;z-index:7;pointer-events:none;overflow:hidden}
+.bear-nameplate{
+  position:absolute;
+  transform:translate(-50%,-100%);
+  padding:3px 9px;
+  border-radius:999px;
+  background:rgba(28,22,36,.72);
+  color:#fff8f2;
+  font:700 11px/1.2 'Nunito',system-ui,sans-serif;
+  white-space:nowrap;
+  box-shadow:0 2px 8px rgba(0,0,0,.22);
+  backdrop-filter:blur(6px);
+}
 .bear-chat-bubble{
   position:absolute;
   max-width:min(220px,58vw);

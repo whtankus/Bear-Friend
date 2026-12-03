@@ -147,7 +147,7 @@ export class Environment {
     this.colliders.push(...this.details.colliders);
 
     this.gardenObjects = [terrain.mesh, this.trunk, this.branches, this.leaf1, this.leaf2, this.leaf3, this.leafCrown, this.treeRoots,
-      this.flowers, ...this.clouds, this.grass, this.meadowTufts, this.water, this.pondGlowRing, this.stars, this.fireflies,
+      this.flowers, this.extraFlowers, ...this.clouds, this.grass, this.meadowTufts, this.water, this.pondGlowRing, this.stars, this.fireflies,
       ...this.details.objects, this.weather.drops];
   }
 
@@ -271,8 +271,9 @@ export class Environment {
   _buildFlowers() {
     const { rng, terrain, scene, _dummy: dum, _color: c } = this;
     const N = 420, palette = [0xff9ec0, 0xffc9dc, 0xfff2a8, 0xd9c7f5, 0xbfe6ff];
-    this.flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.16, 0),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .7 }), N);
+    const flowerMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .7 });
+    addSway(flowerMat, this.timeUniform, .12, '1.5', .15);
+    this.flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.16, 0), flowerMat, N);
     for (let i = 0; i < N; i++) {
       let x, z;
       do { x = (rng() - .5) * 180; z = (rng() - .5) * 180; }
@@ -285,6 +286,36 @@ export class Environment {
       this.flowers.setColorAt(i, c.set(palette[i % 5]));
     }
     scene.add(this.flowers);
+
+    // Extra wildflowers across the expanded valley & Lavender Lookout using an isolated PRNG.
+    const M = 650;
+    let seed = 0x9933cc11;
+    const lrand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+    const extraPalette = [0xff9ec0, 0xc3a6f0, 0xffe885, 0x9ed9ff, 0xf7b2d9, 0xb58df2];
+    this.extraFlowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.15, 0), flowerMat, M);
+    for (let i = 0; i < M; i++) {
+      let x = 0, z = 0;
+      if (i < 110) {
+        // Dense lavender & blossom patch on Lavender Lookout (102, 72)
+        const a = lrand() * 6.28, r = 2.5 + lrand() * 14;
+        x = 102 + Math.cos(a) * r; z = 72 + Math.sin(a) * r;
+      } else {
+        x = (lrand() - .5) * 276; z = (lrand() - .5) * 276;
+      }
+      if (Math.hypot(x - 24, z + 18) < 10 || (terrain._riverDist && terrain._riverDist(x, z).dist < 2.8)) {
+        dum.position.set(0, -50, 0); dum.scale.setScalar(0);
+      } else {
+        dum.rotation.set(0, lrand() * 6.28, 0);
+        dum.scale.setScalar(.65 + lrand() * .85);
+        dum.position.set(x, terrain.height(x, z) + .18, z);
+      }
+      dum.updateMatrix();
+      this.extraFlowers.setMatrixAt(i, dum.matrix);
+      this.extraFlowers.setColorAt(i, c.set(i < 110 ? (i % 3 === 0 ? 0xb58df2 : 0xc9b0f7) : extraPalette[i % extraPalette.length]));
+    }
+    this.extraFlowers.instanceMatrix.needsUpdate = true;
+    if (this.extraFlowers.instanceColor) this.extraFlowers.instanceColor.needsUpdate = true;
+    scene.add(this.extraFlowers);
   }
 
   _buildClouds() {
@@ -337,17 +368,17 @@ export class Environment {
     }
     scene.add(this.grass);
 
-    // Extra dense lush grass tufts around meadow, riverbanks, pond shores, and forest edges
+    // Extra dense lush grass tufts around meadow, riverbanks, pond shores, and expanded forest edges
     // using an isolated deterministic PRNG so the main world RNG stays untouched.
-    const M = 4500;
+    const M = 6500;
     let seed = 0x7711aa33;
     const lrand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
     this.meadowTufts = new THREE.InstancedMesh(tuftGeo, mat, M);
     for (let i = 0; i < M; i++) {
       let x = 0, z = 0, ok = false;
       for (let t = 0; t < 12; t++) {
-        x = (lrand() - .5) * 185;
-        z = (lrand() - .5) * 185;
+        x = (lrand() - .5) * 276;
+        z = (lrand() - .5) * 276;
         if (Math.hypot(x - 24, z + 18) >= 9.6 && !inWaterOrCabin(x, z)) { ok = true; break; }
       }
       if (!ok) {
@@ -360,7 +391,7 @@ export class Environment {
       }
       dum.updateMatrix();
       this.meadowTufts.setMatrixAt(i, dum.matrix);
-      this.meadowTufts.setColorAt(i, c.setHSL(.26 + lrand() * .07, .43 + lrand() * .09, .39 + lrand() * .15));
+      this.meadowTufts.setColorAt(i, c.setHSL(.26 + lrand() * .07, .43 + lrand() * .09, .34 + lrand() * .15));
     }
     this.meadowTufts.instanceMatrix.needsUpdate = true;
     if (this.meadowTufts.instanceColor) this.meadowTufts.instanceColor.needsUpdate = true;

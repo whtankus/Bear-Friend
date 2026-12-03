@@ -23,6 +23,10 @@ export const LANDMARKS = [
   { id: 'dock', name: 'Pond Dock', icon: '🪷', x: 18, z: -18, r: 8, reward: 5, hint: 'East of the trail at the large pond' },
   { id: 'stones', name: 'Stepping Stones', icon: '🪨', x: -46, z: -30, r: 8.5, reward: 5, hint: 'Cross the river downstream to the southwest' },
   { id: 'woods', name: 'Whispering Woods', icon: '🌲', x: 14, z: -48, r: 12, reward: 6, hint: 'Follow the path south over the timber bridge' },
+  { id: 'glade', name: 'Moonlit Fern Glade', icon: '🌿', x: -92, z: -88, r: 12, reward: 6, hint: 'Follow the hidden mossy trail northwest of Stepping Stones' },
+  { id: 'shrine', name: 'Starlight Shrine', icon: '🌠', x: 96, z: -86, r: 12, reward: 7, hint: 'Follow the forest path northeast from Whispering Woods' },
+  { id: 'lookout', name: 'Lavender Lookout', icon: '🪻', x: 102, z: 72, r: 12, reward: 6, hint: 'Follow the eastern trail up the lavender hill' },
+  { id: 'hollow', name: 'Secret Willow Hollow', icon: '🪵', x: -108, z: 62, r: 12, reward: 6, hint: 'Take the quiet path west of Bear Home' },
 ];
 
 export const BOND_RANKS = [
