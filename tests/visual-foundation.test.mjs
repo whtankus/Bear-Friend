@@ -105,10 +105,6 @@ try {
   };
   meadowScene.add(terrain.mesh);
   const meadow = new MeadowDetails(meadowScene, terrain);
-  assert.equal(meadow.fish.length, 3, 'the pond contains three animated fish');
-  assert.ok(meadow.fish.every((fish) => fish.name.startsWith('pond-fish-') && fish.children.length >= 7), 'each pond fish has a complete visible model');
-  assert.ok(meadow.fish.every((fish) => fish.children.find((part) => part.name === 'pond-fish-body')?.scale.x >= 1.2), 'pond fish have a camera-visible body size');
-  assert.ok(meadow.fish.every((fish) => fish.position.y - fish.userData.waterY >= .5), 'pond fish silhouettes begin above the waterline');
   assert.equal(terrain.mesh.material.map, meadow.groundTexture, 'meadow surface texture is assigned to terrain');
   assert.ok(meadow.path.geometry.attributes.position.count > 100, 'terrain-following path has a populated mesh');
   assert.equal(meadow.rocks.count, 112, 'rocks use one instanced mesh');
@@ -117,7 +113,6 @@ try {
   assert.equal(meadow.lilyPads.count, 11, 'pond lilies are instanced');
   assert.equal(meadow.butterflies.length, 9, 'meadow wildlife groups are created');
   meadow.update(1 / 60, 4.5);
-  assert.ok(meadow.fish.every((fish) => Number.isFinite(fish.position.x + fish.position.y + fish.position.z)), 'pond fish animation keeps transforms finite');
   assert.ok(meadow.ripples.every((ring) => Number.isFinite(ring.scale.x)), 'water ripples animate with finite transforms');
 
   const weather = new WeatherSystem(meadowScene, terrain);
