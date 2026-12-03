@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bear-friend-shell-v1';
+const CACHE_NAME = 'bear-friend-shell-v2';
 const ROOT = new URL('./', self.location).pathname;
 const SHELL = [
   ROOT,
