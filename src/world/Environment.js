@@ -167,10 +167,10 @@ export class Environment {
       let x, z;
       do { x = (rng() - .5) * 190; z = (rng() - .5) * 190; }
       while (Math.hypot(x, z) < 10 || Math.hypot(x - 24, z + 18) < 10 || Math.hypot(x + 42, z - 42) < 17);
-      const s = .8 + rng() * 1.1, y = terrain.height(x, z), r = rng() * 6;
+      const s = 1.1 + rng() * 1.2, y = terrain.height(x, z), r = rng() * 6;
       dum.rotation.set(0, r, 0);
       dum.scale.setScalar(s);
-      dum.position.set(x, y + .48 * s, z); dum.updateMatrix(); this.trunk.setMatrixAt(i, dum.matrix);
+      dum.position.set(x, y + 1.175 * s, z); dum.updateMatrix(); this.trunk.setMatrixAt(i, dum.matrix);
       dum.scale.set(s * 1.02, s * 1.18, s * .98);
       dum.position.set(x, y + 2.65 * s, z); dum.updateMatrix(); this.leaf1.setMatrixAt(i, dum.matrix);
       dum.scale.set(s * .76, s * .88, s * .74);
@@ -308,7 +308,7 @@ export class Environment {
 
   _buildGrass() {
     const { rng, terrain, scene, _dummy: dum, _color: c } = this;
-    const N = 2600;
+    const N = 3400;
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .92, side: THREE.DoubleSide });
     const tuftGeo = createGrassTuftGeometry();
     addSway(mat, this.timeUniform, .22, '1.9', 0);
@@ -339,7 +339,7 @@ export class Environment {
 
     // Extra dense lush grass tufts around meadow, riverbanks, pond shores, and forest edges
     // using an isolated deterministic PRNG so the main world RNG stays untouched.
-    const M = 4500;
+    const M = 6200;
     let seed = 0x7711aa33;
     const lrand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
     this.meadowTufts = new THREE.InstancedMesh(tuftGeo, mat, M);
